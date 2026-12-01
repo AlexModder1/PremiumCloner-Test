@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    plugins {
+        id 'com.android.application' version '8.1.4'
+        id 'com.android.library' version '8.1.4'
+        id 'org.jetbrains.kotlin.android' version '1.9.22'
+        id 'org.lsposed.lsparanoid' version '0.5.2'
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } }
+}
+rootProject.name = 'PremiumCloner'
+include ':app', ':Bcore'
