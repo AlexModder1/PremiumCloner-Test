@@ -13,6 +13,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <sys/syscall.h>
+#include <sys/system_properties.h>
+#include <time.h>
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -47,6 +49,55 @@ static struct sigaction sOldSigSegv{};
 static struct sigaction sOldSigAbrt{};
 static struct sigaction sOldSigIll{};
 static volatile sig_atomic_t sInCrashHandler = 0;
+
+// Pre-built device description, cached at init() so the crash handler only has
+// to memcpy a static string (no allocations / property lookups in the handler).
+static char sDeviceInfoLine[384] = {0};
+static char sBuildInfoLine[512] = {0};
+
+static void read_prop(const char *key, char *out, size_t out_sz) {
+    out[0] = '\0';
+    __system_property_get(key, out);
+    if (out[0] == '\0') {
+        snprintf(out, out_sz, "?");
+    }
+}
+
+static void build_device_info() {
+    char manufacturer[96];
+    char model[96];
+    char device[96];
+    char release[64];
+    char sdk[16];
+    char fingerprint[256];
+    char hardware[96];
+
+    read_prop("ro.product.manufacturer", manufacturer, sizeof(manufacturer));
+    read_prop("ro.product.model", model, sizeof(model));
+    read_prop("ro.product.device", device, sizeof(device));
+    read_prop("ro.build.version.release", release, sizeof(release));
+    read_prop("ro.build.version.sdk", sdk, sizeof(sdk));
+    read_prop("ro.build.fingerprint", fingerprint, sizeof(fingerprint));
+    read_prop("ro.hardware", hardware, sizeof(hardware));
+
+#if defined(__aarch64__)
+    const char *abi = "arm64-v8a";
+#elif defined(__arm__)
+    const char *abi = "armeabi-v7a";
+#elif defined(__x86_64__)
+    const char *abi = "x86_64";
+#elif defined(__i386__)
+    const char *abi = "x86";
+#else
+    const char *abi = "?";
+#endif
+
+    snprintf(sDeviceInfoLine, sizeof(sDeviceInfoLine),
+             "  DEVICE: %s %s (%s) | ANDROID: %s (API %s) | ABI: %s",
+             manufacturer, model, device, release, sdk, abi);
+    snprintf(sBuildInfoLine, sizeof(sBuildInfoLine),
+             "  BUILD: %s | HW: %s", fingerprint, hardware);
+}
 
 static int (*orig_sigaction)(int sig, const struct sigaction *act, struct sigaction *oldact) = nullptr;
 static void *(*orig_dlopen)(const char *filename, int flags) = nullptr;
@@ -209,6 +260,22 @@ static void dump_crash_info(int sig, siginfo_t *info, void *ucontext) {
              "=== NATIVE CRASH sig=%d code=%d addr=%p pid=%d tid=%d (%s) ===",
              sig, info ? info->si_code : 0, info ? info->si_addr : nullptr, pid, tid, comm);
     log_crash_line(fd, buf);
+
+    // Device identification so every report is attributable to a phone model.
+    if (sDeviceInfoLine[0] == '\0') {
+        build_device_info();
+    }
+    log_crash_line(fd, sDeviceInfoLine);
+    log_crash_line(fd, sBuildInfoLine);
+    {
+        char time_buf[64];
+        time_t now = time(nullptr);
+        struct tm tm_now;
+        if (gmtime_r(&now, &tm_now) != nullptr &&
+            strftime(time_buf, sizeof(time_buf), "  TIME: %Y-%m-%dT%H:%M:%SZ", &tm_now) > 0) {
+            log_crash_line(fd, time_buf);
+        }
+    }
     {
         char proc[256] = {0};
         int cfd = open("/proc/self/cmdline", O_RDONLY);
@@ -726,6 +793,8 @@ void CrashLogger::init() {
         orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
         orig_dlopen = (void *(*)(const char *, int)) dlsym(RTLD_DEFAULT, "dlopen");
         orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
+
+        build_device_info();
 
         auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
         if (add_special) {

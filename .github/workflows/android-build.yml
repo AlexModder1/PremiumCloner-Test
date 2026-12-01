@@ -62,6 +62,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || 'premiumcloner' }}
           KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || 'premiumcloner' }}
           KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || 'premiumcloner' }}
+          CRASH_GITHUB_TOKEN: ${{ secrets.CRASH_GITHUB_TOKEN }}
         run: ./gradlew assembleDebug assembleRelease --no-daemon
 
       - name: Upload Debug APK

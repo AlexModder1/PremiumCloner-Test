@@ -65,6 +65,7 @@ import top.niunaijun.blackbox.utils.compat.BundleCompat;
 import top.niunaijun.blackbox.utils.compat.XposedParserCompat;
 import top.niunaijun.blackbox.utils.provider.ProviderCall;
 import top.niunaijun.blackbox.core.system.api.MetaActivationManager;
+import top.niunaijun.blackbox.crash.CrashReporter;
 import org.lsposed.lsparanoid.Obfuscate;
 /**
  * Created by @RIYAZXERO on 3/30/21.
@@ -157,6 +158,11 @@ public class BlackBoxCore extends ClientConfiguration {
         if (processName.equals(BlackBoxCore.getHostPkg())) {
             mProcessType = ProcessType.Main;
             startLogcat();
+            try {
+                CrashReporter.init(context);
+            } catch (Throwable t) {
+                android.util.Log.w(TAG, "CrashReporter init failed", t);
+            }
         } else if (processName.endsWith(getContext().getString(R.string.vbox_service_name))) {
             mProcessType = ProcessType.Server;
         } else {

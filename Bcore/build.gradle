@@ -4,6 +4,12 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Crash reporter target. The token is injected at build time (env / CI secret) so it
+// never lives in the source tree. Empty token = automatic upload disabled.
+def crashGithubToken = (System.getenv("CRASH_GITHUB_TOKEN") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+def crashGithubRepo = System.getenv("CRASH_GITHUB_REPO") ?: "AlexModder1/PremiumCloner-CrashLogs"
+def crashUploadEnabled = crashGithubToken.isEmpty() ? "false" : "true"
+
 android {
 
     compileSdkVersion 36
@@ -17,6 +23,10 @@ android {
         versionCode 1
         versionName "1.0"
         consumerProguardFiles 'proguard.txt'
+
+        buildConfigField "String", "CRASH_GITHUB_TOKEN", "\"${crashGithubToken}\""
+        buildConfigField "String", "CRASH_GITHUB_REPO", "\"${crashGithubRepo}\""
+        buildConfigField "boolean", "CRASH_UPLOAD_ENABLED", crashUploadEnabled
 
         ndk {
             abiFilters "arm64-v8a"//, "armeabi-v7a"
@@ -58,6 +68,7 @@ android {
     buildFeatures {
         aidl true
         prefab true
+        buildConfig true
     }
 
     testOptions {
