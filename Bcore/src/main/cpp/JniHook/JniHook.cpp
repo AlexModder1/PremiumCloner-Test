@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <string>
 #include "JniHook.h"
 #include "Log.h"
 #include "ArtMethod.h"
@@ -19,19 +20,22 @@ static struct {
 
 } HookEnv;
 
-static const char *GetMethodDesc(JNIEnv *env, jobject javaMethod) {
-    auto desc = reinterpret_cast<jstring>(env->CallStaticObjectMethod(HookEnv.method_utils_class,HookEnv.get_method_desc_id,javaMethod));
-    return env->GetStringUTFChars(desc, JNI_FALSE);
-}
-
-static const char *GetMethodDeclaringClass(JNIEnv *env, jobject javaMethod) {
-    auto desc = reinterpret_cast<jstring>(env->CallStaticObjectMethod(HookEnv.method_utils_class,HookEnv.get_method_declaring_class_id,javaMethod));
-    return env->GetStringUTFChars(desc, JNI_FALSE);
-}
-
-static const char *GetMethodName(JNIEnv *env, jobject javaMethod) {
-    auto desc = reinterpret_cast<jstring>(env->CallStaticObjectMethod(HookEnv.method_utils_class,HookEnv.get_method_name_id,javaMethod));
-    return env->GetStringUTFChars(desc, JNI_FALSE);
+static std::string GetMethodString(JNIEnv *env, jmethodID mid, jobject javaMethod) {
+    if (!env || !HookEnv.method_utils_class || !mid || !javaMethod) return {};
+    auto desc = reinterpret_cast<jstring>(
+            env->CallStaticObjectMethod(HookEnv.method_utils_class, mid, javaMethod));
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return {};
+    }
+    if (!desc) return {};
+    const char *chars = env->GetStringUTFChars(desc, nullptr);
+    std::string out = chars ? chars : "";
+    if (chars) {
+        env->ReleaseStringUTFChars(desc, chars);
+    }
+    env->DeleteLocalRef(desc);
+    return out;
 }
 
 inline static uint32_t GetAccessFlags(const char *art_method) {
@@ -98,10 +102,11 @@ bool CheckFlags(void *artMethod) {
 }
 
 void JniHook::HookJniFun(JNIEnv *env, jobject java_method, void *new_fun, void **orig_fun, bool is_static) {
-    const char *class_name = GetMethodDeclaringClass(env, java_method);
-    const char *method_name = GetMethodName(env, java_method);
-    const char *sign = GetMethodDesc(env, java_method);
-    HookJniFun(env, class_name, method_name, sign, new_fun, orig_fun, is_static);
+    std::string class_name = GetMethodString(env, HookEnv.get_method_declaring_class_id, java_method);
+    std::string method_name = GetMethodString(env, HookEnv.get_method_name_id, java_method);
+    std::string sign = GetMethodString(env, HookEnv.get_method_desc_id, java_method);
+    if (class_name.empty() || method_name.empty() || sign.empty()) return;
+    HookJniFun(env, class_name.c_str(), method_name.c_str(), sign.c_str(), new_fun, orig_fun, is_static);
 }
 
 void
@@ -265,9 +270,15 @@ void JniHook::InitJniHook(JNIEnv *env, int api_level) {
         return;
     }
 
-    HookEnv.method_utils_class = env->FindClass("top/niunaijun/blackbox/jnihook/MethodUtils");
-    HookEnv.get_method_desc_id = env->GetStaticMethodID(HookEnv.method_utils_class, "getDesc","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
-    HookEnv.get_method_declaring_class_id = env->GetStaticMethodID(HookEnv.method_utils_class,"getDeclaringClass","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
-    HookEnv.get_method_name_id = env->GetStaticMethodID(HookEnv.method_utils_class, "getMethodName","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
+    jclass muLocal = env->FindClass("top/niunaijun/blackbox/jnihook/MethodUtils");
+    if (muLocal) {
+        HookEnv.method_utils_class = reinterpret_cast<jclass>(env->NewGlobalRef(muLocal));
+        env->DeleteLocalRef(muLocal);
+    }
+    if (HookEnv.method_utils_class) {
+        HookEnv.get_method_desc_id = env->GetStaticMethodID(HookEnv.method_utils_class, "getDesc","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
+        HookEnv.get_method_declaring_class_id = env->GetStaticMethodID(HookEnv.method_utils_class,"getDeclaringClass","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
+        HookEnv.get_method_name_id = env->GetStaticMethodID(HookEnv.method_utils_class, "getMethodName","(Ljava/lang/reflect/Method;)Ljava/lang/String;");
+    }
 }
 

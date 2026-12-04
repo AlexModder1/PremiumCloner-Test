@@ -102,6 +102,21 @@ static void build_device_info() {
 static int (*orig_sigaction)(int sig, const struct sigaction *act, struct sigaction *oldact) = nullptr;
 static void *(*orig_dlopen)(const char *filename, int flags) = nullptr;
 static void *(*orig_android_dlopen_ext)(const char *filename, int flags, const void *extinfo) = nullptr;
+typedef const char *(*GetAbortMessageFn_t)(void);
+static GetAbortMessageFn_t sGetAbortMessage = nullptr;
+static void (*orig_android_set_abort_message)(const char *msg) = nullptr;
+static char sAbortMsg[1024] = {0};
+
+static void hook_android_set_abort_message(const char *msg) {
+    if (msg) {
+        size_t len = strnlen(msg, sizeof(sAbortMsg) - 1);
+        memcpy(sAbortMsg, msg, len);
+        sAbortMsg[len] = '\0';
+    }
+    if (orig_android_set_abort_message) {
+        orig_android_set_abort_message(msg);
+    }
+}
 
 static std::mutex sPatchMutex;
 static std::mutex sSigMutex;
@@ -286,6 +301,17 @@ static void dump_crash_info(int sig, siginfo_t *info, void *ucontext) {
         }
         snprintf(buf, sizeof(buf), "  PROCESS: %s", proc[0] ? proc : "unknown");
         log_crash_line(fd, buf);
+    }
+    if (sig == SIGABRT) {
+        const char *amsg = sGetAbortMessage ? sGetAbortMessage() : nullptr;
+        if ((!amsg || amsg[0] == '\0') && sAbortMsg[0] != '\0') {
+            amsg = sAbortMsg;
+        }
+        if (amsg && amsg[0] != '\0') {
+            char abuf[1088];
+            snprintf(abuf, sizeof(abuf), "  ABORT_MSG: %.1023s", amsg);
+            log_crash_line(fd, abuf);
+        }
     }
 
     auto log_addr = [&](const char *tag, uintptr_t addr) {
@@ -756,6 +782,8 @@ static int dl_iterate_cb(struct dl_phdr_info *info, size_t, void *) {
                 patch_got_slot(slot, (void *) hook_sigaction, relro_start, relro_end, page_size);
             } else if (strcmp(sym_name, "signal") == 0 || strcmp(sym_name, "bsd_signal") == 0) {
                 patch_got_slot(slot, (void *) hook_signal, relro_start, relro_end, page_size);
+            } else if (strcmp(sym_name, "android_set_abort_message") == 0) {
+                patch_got_slot(slot, (void *) hook_android_set_abort_message, relro_start, relro_end, page_size);
             }
         }
     };
@@ -793,6 +821,8 @@ void CrashLogger::init() {
         orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
         orig_dlopen = (void *(*)(const char *, int)) dlsym(RTLD_DEFAULT, "dlopen");
         orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
+        sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
+        orig_android_set_abort_message = (void (*)(const char *)) dlsym(RTLD_DEFAULT, "android_set_abort_message");
 
         build_device_info();
 
