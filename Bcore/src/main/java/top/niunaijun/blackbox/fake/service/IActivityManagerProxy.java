@@ -537,6 +537,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[i] = null;
                 }
             }
+            MethodParameterUtils.replaceLastUserId(args);
             return method.invoke(who, args);
         }
 
@@ -549,6 +550,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             }
             return 1;
         }
+    }
+
+    @ProxyMethod("broadcastIntentWithFeature")
+    public static class BroadcastIntentWithFeature extends BroadcastIntent {
     }
 
     @ProxyMethod("unregisterReceiver")

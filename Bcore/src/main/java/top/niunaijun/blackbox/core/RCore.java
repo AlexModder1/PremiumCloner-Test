@@ -120,6 +120,13 @@ public class RCore {
             rule.put(String.format("/data/data/%s", packageName), packageInfo.dataDir);
             rule.put(String.format("/data/user/%d/%s", systemUserId, packageName), packageInfo.dataDir);
 
+            String deDataDir = packageInfo.deviceProtectedDataDir;
+            if (TextUtils.isEmpty(deDataDir)) {
+                deDataDir = BEnvironment.getDeDataDir(packageName, BActivityThread.getUserId()).getAbsolutePath();
+            }
+            FileUtils.mkdirs(deDataDir);
+            rule.put(String.format("/data/user_de/%d/%s", systemUserId, packageName), deDataDir);
+
             // Ensure ART profile directories exist and redirect both current and reference profiles
             File profilesRoot = new File(BEnvironment.getVBoxRoot(), "profiles");
             FileUtils.mkdirs(profilesRoot.getAbsolutePath());
