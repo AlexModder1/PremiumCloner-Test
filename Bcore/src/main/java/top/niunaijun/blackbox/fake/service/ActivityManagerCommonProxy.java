@@ -12,6 +12,7 @@ import java.io.File;
 import java.lang.reflect.Method;
 import top.niunaijun.blackbox.utils.WhatsAppLoginCompat;
 import top.niunaijun.blackbox.utils.FacebookLoginCompat;
+import top.niunaijun.blackbox.utils.TwitterLoginCompat;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -55,6 +56,7 @@ public class ActivityManagerCommonProxy {
             // WhatsApp login fix: WhatsApp khulte waqt guest ko arm karo (null check ke baad, baaki logic se pehle)
             WhatsAppLoginCompat.prepareExternalLogin(intent);
             FacebookLoginCompat.prepareExternalLogin(intent);
+            TwitterLoginCompat.prepareExternalLogin(intent);
             if (intent.getParcelableExtra("_G_|_target_") != null) {
                 return method.invoke(who, args);
             }

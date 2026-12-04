@@ -280,6 +280,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 				return method.invoke(who, args);
 			}
             if (applicationInfo != null) {
+				top.niunaijun.blackbox.utils.TwitterLoginCompat.patchApplicationInfo(applicationInfo);
 				return applicationInfo;
 			}
             // TEST B: expose real-device ApplicationInfo for diagnostic checks.

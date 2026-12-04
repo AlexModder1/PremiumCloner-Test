@@ -397,6 +397,7 @@ public class BActivityThread extends IBActivityThread.Stub {
         RNative.init(Build.VERSION.SDK_INT);
         assert packageContext != null;
         try { top.niunaijun.blackbox.utils.ExternalDirsCompat.fix(packageName); } catch (Throwable ignored) {}
+        try { top.niunaijun.blackbox.utils.TwitterLoginCompat.patchApplicationInfo(applicationInfo); } catch (Throwable ignored) {}
         ContextCompat.fix(packageContext);
         RCore.get().enableRedirect(packageContext);
         AppBindData bindData = new AppBindData();
@@ -424,6 +425,7 @@ public class BActivityThread extends IBActivityThread.Stub {
             try { top.niunaijun.blackbox.utils.ExternalDirsCompat.verify(application, packageName); } catch (Throwable ignored) {}
             // ⚡ RE-FIX sCurrentUser after Application created (Android 14/15/17 lazy-init resets it)
             try { top.niunaijun.blackbox.utils.ExternalDirsCompat.fix(packageName); } catch (Throwable ignored) {}
+        try { top.niunaijun.blackbox.utils.TwitterLoginCompat.patchApplicationInfo(applicationInfo); } catch (Throwable ignored) {}
             try { top.niunaijun.blackbox.utils.ExternalDirsCompat.diagnose(application, packageName); } catch (Throwable ignored) {}
             Log.d(TAG, "bindApp stage: diagnose done, app=" + application.getClass().getName());
             ContextCompat.fix((Context) BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext());
