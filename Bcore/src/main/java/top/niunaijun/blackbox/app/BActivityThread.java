@@ -111,13 +111,61 @@ public class BActivityThread extends IBActivityThread.Stub {
     }
 
     private static void dumpThreads(String why) {
-        Log.w(TAG, "=== STARTUP WATCHDOG: application onCreate not done yet " + why);
+        Log.w(TAG, "=== THREAD DUMP: " + why + " ===");
         for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
             Thread th = e.getKey();
             Log.w(TAG, "thread \"" + th.getName() + "\" id=" + th.getId() + " state=" + th.getState());
             for (StackTraceElement el : e.getValue()) Log.w(TAG, "    at " + el);
         }
-        Log.w(TAG, "=== STARTUP WATCHDOG END");
+        Log.w(TAG, "=== THREAD DUMP END ===");
+    }
+
+    /** Dump every native thread (including non-Java pthreads) with its kernel wait channel. */
+    private static void dumpNativeThreads(String why) {
+        Log.w(TAG, "=== NATIVE THREADS: " + why + " ===");
+        try {
+            File task = new File("/proc/self/task");
+            String[] tids = task.list();
+            if (tids != null) {
+                Arrays.sort(tids);
+                for (String tid : tids) {
+                    String comm = readSmall(new File(task, tid + "/comm"));
+                    String wchan = readSmall(new File(task, tid + "/wchan"));
+                    String stat = readSmall(new File(task, tid + "/stat"));
+                    String state = "?";
+                    if (stat != null) {
+                        int lp = stat.lastIndexOf(')');
+                        if (lp > 0 && lp + 2 < stat.length()) state = stat.substring(lp + 2, lp + 3);
+                    }
+                    Log.w(TAG, "  tid=" + tid + " name=" + comm + " state=" + state + " wchan=" + wchan);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "dumpNativeThreads failed", t);
+        }
+        Log.w(TAG, "=== NATIVE THREADS END ===");
+    }
+
+    private static String readSmall(File f) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+            String s = r.readLine();
+            return s == null ? "" : s;
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    private static void startLoadWatchdog(final String pkg) {
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(15000L); } catch (InterruptedException e) { return; }
+            dumpThreads("load-phase +15s pkg=" + pkg);
+            dumpNativeThreads("load-phase +15s pkg=" + pkg);
+            try { Thread.sleep(20000L); } catch (InterruptedException e) { return; }
+            dumpThreads("load-phase +35s pkg=" + pkg);
+            dumpNativeThreads("load-phase +35s pkg=" + pkg);
+        }, "PC-LoadWatchdog");
+        t.setDaemon(true);
+        t.start();
     }
     private static final Object mConfigLock = new Object();
     private static volatile BActivityThread sBActivityThread;
@@ -385,6 +433,7 @@ public class BActivityThread extends IBActivityThread.Stub {
             Log.d(TAG, "bindApp stage: calling Application.onCreate");
             AppInstrumentation.get().callApplicationOnCreate(application);
             sAppCreateDone = true;
+            startLoadWatchdog(packageName);
             Log.d(TAG, "bindApp stage: Application.onCreate returned");
             onAfterApplicationOnCreate(packageName, processName, application);
             try { top.niunaijun.blackbox.utils.WhatsAppLoginCompat.installClipboardWatcher(application); } catch (Throwable ignored) {}
