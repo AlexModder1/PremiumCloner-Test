@@ -163,7 +163,9 @@ public class TwitterWebLoginActivity extends Activity {
         target.addCategory(Intent.CATEGORY_DEFAULT);
         target.addCategory(Intent.CATEGORY_BROWSABLE);
         target.setPackage(guestPackage);
-        target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
         new Handler(Looper.getMainLooper()).post(() -> {
             try {

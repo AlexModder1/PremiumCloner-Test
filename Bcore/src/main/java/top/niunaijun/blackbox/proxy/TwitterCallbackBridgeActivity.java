@@ -51,7 +51,9 @@ public class TwitterCallbackBridgeActivity extends Activity {
         target.addCategory(Intent.CATEGORY_DEFAULT);
         target.addCategory(Intent.CATEGORY_BROWSABLE);
         target.setPackage(guestPackage);
-        target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
         Slog.d(TAG, "Relaying Twitter callback to virtual guest=" + guestPackage
                 + " scheme=" + callback.getScheme() + " host=" + callback.getHost());
