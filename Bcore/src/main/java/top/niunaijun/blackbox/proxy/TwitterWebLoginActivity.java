@@ -167,14 +167,16 @@ public class TwitterWebLoginActivity extends Activity {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
-        new Handler(Looper.getMainLooper()).post(() -> {
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        mainHandler.post(() -> {
             try {
                 BlackBoxCore.getBActivityManager().startActivity(target, userId);
             } catch (Throwable t) {
                 Slog.e(TAG, "Failed to relay Twitter callback to virtual guest", t);
-            } finally {
                 finish();
+                return;
             }
+            mainHandler.postDelayed(this::finish, 120L);
         });
         return true;
     }

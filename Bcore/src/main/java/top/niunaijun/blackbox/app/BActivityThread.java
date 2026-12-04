@@ -621,13 +621,54 @@ public class BActivityThread extends IBActivityThread.Stub {
         mH.post(() -> {
             Intent newIntent = BuildCompat.isLollipop_MR1() ? BRReferrerIntent.get()._new(intent, BlackBoxCore.getHostPkg()) : intent;
             Object mainThread = BlackBoxCore.mainThread();
-            if (BRActivityThread.get(mainThread)._check_performNewIntents(null, null) != null) {
-                BRActivityThread.get(mainThread).performNewIntents(token, Collections.singletonList(newIntent));
-            } else if (BRActivityThreadNMR1.get(mainThread)._check_performNewIntents(null, null, false) != null) {
-                BRActivityThreadNMR1.get(mainThread).performNewIntents(token, Collections.singletonList(newIntent), true);
-            } else if (BRActivityThreadQ.get(mainThread)._check_handleNewIntent(null, null) != null) {
-                BRActivityThreadQ.get(mainThread).handleNewIntent(token, Collections.singletonList(newIntent));
+            boolean delivered = false;
+            try {
+                if (BRActivityThread.get(mainThread)._check_performNewIntents(null, null) != null) {
+                    BRActivityThread.get(mainThread).performNewIntents(token, Collections.singletonList(newIntent));
+                    delivered = true;
+                } else if (BRActivityThreadNMR1.get(mainThread)._check_performNewIntents(null, null, false) != null) {
+                    BRActivityThreadNMR1.get(mainThread).performNewIntents(token, Collections.singletonList(newIntent), true);
+                    delivered = true;
+                } else if (BRActivityThreadQ.get(mainThread)._check_handleNewIntent(null, null) != null) {
+                    BRActivityThreadQ.get(mainThread).handleNewIntent(token, Collections.singletonList(newIntent));
+                    delivered = true;
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "Standard handleNewIntent reflection failed: " + t.getMessage());
             }
+
+            if (!delivered) {
+                try {
+                    Map<IBinder, Object> activities = BRActivityThread.get(mainThread).mActivities();
+                    Object clientRecord = activities != null ? activities.get(token) : null;
+                    if (clientRecord != null) {
+                        try {
+                            java.lang.reflect.Method m = mainThread.getClass().getDeclaredMethod(
+                                    "handleNewIntent", clientRecord.getClass(), java.util.List.class);
+                            m.setAccessible(true);
+                            m.invoke(mainThread, clientRecord, Collections.singletonList(newIntent));
+                            delivered = true;
+                        } catch (Throwable inner) {
+                            Activity activity = BRActivityThreadActivityClientRecord.get(clientRecord).activity();
+                            if (activity != null) {
+                                activity.setIntent(intent);
+                                Instrumentation inst = BRActivityThread.get(mainThread).mInstrumentation();
+                                if (inst != null) {
+                                    inst.callActivityOnNewIntent(activity, intent);
+                                } else {
+                                    java.lang.reflect.Method onNew = Activity.class.getDeclaredMethod("onNewIntent", Intent.class);
+                                    onNew.setAccessible(true);
+                                    onNew.invoke(activity, intent);
+                                }
+                                delivered = true;
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    Slog.e(TAG, "Fallback handleNewIntent failed", t);
+                }
+            }
+            Slog.d(TAG, "handleNewIntent delivered=" + delivered + " intent=" + intent);
         });
     }
 

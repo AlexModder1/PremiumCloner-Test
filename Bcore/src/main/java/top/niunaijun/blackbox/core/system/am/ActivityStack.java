@@ -261,6 +261,7 @@ public class ActivityStack {
 
     private void deliverNewIntentLocked(ActivityRecord activityRecord, Intent intent) {
         try {
+            Log.d(TAG, "deliverNewIntentLocked: " + activityRecord.component + " intent=" + intent);
             activityRecord.processRecord.bActivityThread.handleNewIntent(activityRecord.token, intent);
         } catch (RemoteException e) {
             e.printStackTrace();
