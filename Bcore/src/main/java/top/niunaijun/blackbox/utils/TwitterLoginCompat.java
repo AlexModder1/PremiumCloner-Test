@@ -18,6 +18,7 @@ import java.util.Set;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.proxy.TwitterLoginKeepAliveService;
+import top.niunaijun.blackbox.proxy.TwitterWebLoginActivity;
 
 /**
  * Isolates Twitter/X login handling from Facebook and WhatsApp.
@@ -92,24 +93,23 @@ public final class TwitterLoginCompat {
             String path = data.getPath();
             if (path != null && path.toLowerCase(Locale.ROOT).contains("twitter")) {
                 String guestPackage = BActivityThread.getAppPackageName();
+                int userId = BActivityThread.getUserId();
                 if (guestPackage != null && guestPackage.length() > 0) {
-                    saveSession(guestPackage, BActivityThread.getUserId());
+                    saveSession(guestPackage, userId);
                     startKeepAlive();
+                    String origUrl = data.toString();
+                    intent.setAction(Intent.ACTION_VIEW);
+                    intent.setData(null);
+                    intent.setPackage(BlackBoxCore.getHostPkg());
+                    intent.setComponent(new ComponentName(
+                            BlackBoxCore.getHostPkg(), TwitterWebLoginActivity.class.getName()));
+                    intent.putExtra(TwitterWebLoginActivity.EXTRA_URL, origUrl);
+                    intent.putExtra(TwitterWebLoginActivity.EXTRA_GUEST_PKG, guestPackage);
+                    intent.putExtra(TwitterWebLoginActivity.EXTRA_USER_ID, userId);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Slog.d(TAG, "Routed iMSDK Twitter login to host TwitterWebLoginActivity for guest="
+                            + guestPackage + " queryKeys=" + safeQueryKeys(data));
                 }
-                String origPkgParam = null;
-                try {
-                    origPkgParam = data.getQueryParameter("package_name");
-                    if (origPkgParam != null && !origPkgParam.equals(BlackBoxCore.getHostPkg())) {
-                        intent.setData(replaceQueryParameter(data, "package_name", BlackBoxCore.getHostPkg()));
-                    }
-                } catch (Throwable t) {
-                    Slog.w(TAG, "Unable to patch package_name param: " + t.getMessage());
-                }
-                Slog.d(TAG, "iMSDK Twitter CustomTab armed: pkg=" + pkg
-                        + " host=" + host + " path=" + path
-                        + " orig_package_name=" + origPkgParam
-                        + " -> " + BlackBoxCore.getHostPkg()
-                        + " queryKeys=" + safeQueryKeys(data));
             }
             return;
         }

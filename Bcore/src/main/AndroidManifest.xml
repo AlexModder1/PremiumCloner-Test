@@ -1307,6 +1307,12 @@
                 <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".proxy.TwitterWebLoginActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <service
             android:name=".proxy.TwitterLoginKeepAliveService"
             android:enabled="true"
