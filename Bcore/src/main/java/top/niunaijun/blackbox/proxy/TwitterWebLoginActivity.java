@@ -45,11 +45,21 @@ public class TwitterWebLoginActivity extends Activity {
     private String guestPackage;
     private int userId;
     private boolean relayed = false;
+    private boolean launchedNativeApp = false;
+    private static java.lang.ref.WeakReference<TwitterWebLoginActivity> activeInstance;
+
+    public static void finishIfActive() {
+        TwitterWebLoginActivity act = activeInstance != null ? activeInstance.get() : null;
+        if (act != null && !act.isFinishing()) {
+            act.runOnUiThread(act::finish);
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = new java.lang.ref.WeakReference<>(this);
 
         Intent src = getIntent();
         String url = src != null ? src.getStringExtra(EXTRA_URL) : null;
@@ -145,10 +155,54 @@ public class TwitterWebLoginActivity extends Activity {
         webView.loadUrl(url);
     }
 
+    private boolean tryLaunchNativeTwitterApp(Uri uri) {
+        String host = uri.getHost();
+        String path = uri.getPath();
+        if (host == null || path == null) return false;
+        String lowerHost = host.toLowerCase(java.util.Locale.ROOT);
+        String lowerPath = path.toLowerCase(java.util.Locale.ROOT);
+        boolean isTwitterHost = "api.twitter.com".equals(lowerHost)
+                || "twitter.com".equals(lowerHost)
+                || "mobile.twitter.com".equals(lowerHost)
+                || "x.com".equals(lowerHost)
+                || "mobile.x.com".equals(lowerHost);
+        if (!isTwitterHost) return false;
+        if (!lowerPath.contains("oauth") && !lowerPath.contains("authorize")) return false;
+
+        String[] pkgs = {"com.twitter.android", "com.x.android"};
+        Uri[] candidates = "api.twitter.com".equals(lowerHost)
+                ? new Uri[]{uri, uri.buildUpon().authority("twitter.com").build()}
+                : new Uri[]{uri};
+
+        for (String pkg : pkgs) {
+            for (Uri candidate : candidates) {
+                Intent appIntent = new Intent(Intent.ACTION_VIEW, candidate);
+                appIntent.addCategory(Intent.CATEGORY_DEFAULT);
+                appIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+                appIntent.setPackage(pkg);
+                appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (getPackageManager().resolveActivity(appIntent, 0) != null) {
+                    try {
+                        Slog.d(TAG, "Handing off Twitter OAuth to native app=" + pkg + " host=" + candidate.getHost());
+                        startActivity(appIntent);
+                        launchedNativeApp = true;
+                        return true;
+                    } catch (Throwable t) {
+                        Slog.w(TAG, "Failed to launch native Twitter app=" + pkg + ": " + t.getMessage());
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean handleUri(Uri uri) {
         if (uri == null) return false;
         String scheme = uri.getScheme();
         if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            if (!launchedNativeApp && tryLaunchNativeTwitterApp(uri)) {
+                return true;
+            }
             return false;
         }
         if (relayed) {
