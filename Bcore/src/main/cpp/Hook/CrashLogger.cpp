@@ -107,8 +107,19 @@ static GetAbortMessageFn_t sGetAbortMessage = nullptr;
 static void (*orig_android_set_abort_message)(const char *msg) = nullptr;
 static char sAbortMsg[1024] = {0};
 
+struct ALogMessageShim {
+    size_t struct_size;
+    int32_t buffer_id;
+    int32_t priority;
+    const char *tag;
+    const char *file;
+    uint32_t line;
+    const char *message;
+};
+
 static int (*orig_android_log_write)(int prio, const char *tag, const char *text) = nullptr;
 static int (*orig_android_log_buf_write)(int bufID, int prio, const char *tag, const char *text) = nullptr;
+static void (*orig_android_log_log_message)(ALogMessageShim *msg) = nullptr;
 
 static void capture_fatal_log(int prio, const char *tag, const char *text) {
     if (!text) return;
@@ -129,6 +140,15 @@ static int hook_android_log_write(int prio, const char *tag, const char *text) {
 static int hook_android_log_buf_write(int bufID, int prio, const char *tag, const char *text) {
     capture_fatal_log(prio, tag, text);
     return orig_android_log_buf_write ? orig_android_log_buf_write(bufID, prio, tag, text) : 0;
+}
+
+static void hook_android_log_log_message(ALogMessageShim *msg) {
+    if (msg && msg->message) {
+        capture_fatal_log(msg->priority, msg->tag, msg->message);
+    }
+    if (orig_android_log_log_message) {
+        orig_android_log_log_message(msg);
+    }
 }
 
 static void hook_android_set_abort_message(const char *msg) {
@@ -720,15 +740,23 @@ static bool patch_got_slot(uintptr_t *slot, void *new_fn, uintptr_t relro_start,
     return true;
 }
 
+static bool is_art_abort_lib(const char *name) {
+    if (!name) return false;
+    return strstr(name, "/libart.so") != nullptr ||
+           strstr(name, "/libbase.so") != nullptr;
+}
+
 static int dl_iterate_cb(struct dl_phdr_info *info, size_t, void *) {
-    if (!info || !info->dlpi_name || should_skip_lib(info->dlpi_name)) {
+    if (!info || !info->dlpi_name) {
         return 0;
     }
-    if (is_anti_cheat_or_engine_lib(info->dlpi_name)) {
-        return 0;
+    bool art_abort_lib = is_art_abort_lib(info->dlpi_name);
+    if (!art_abort_lib) {
+        if (should_skip_lib(info->dlpi_name) || is_anti_cheat_or_engine_lib(info->dlpi_name)) {
+            return 0;
+        }
+        if (!is_app_lib(info->dlpi_name)) return 0;
     }
-    bool app_lib = is_app_lib(info->dlpi_name);
-    if (!app_lib) return 0;
 
     uintptr_t base = (uintptr_t) info->dlpi_addr;
     const ElfW_Dyn *dyn = nullptr;
@@ -798,6 +826,18 @@ static int dl_iterate_cb(struct dl_phdr_info *info, size_t, void *) {
             if (!sym_name) continue;
 
             uintptr_t *slot = (uintptr_t *) (base + tbl[i].r_offset);
+            if (art_abort_lib) {
+                if (strcmp(sym_name, "android_set_abort_message") == 0) {
+                    patch_got_slot(slot, (void *) hook_android_set_abort_message, relro_start, relro_end, page_size);
+                } else if (strcmp(sym_name, "__android_log_write") == 0) {
+                    patch_got_slot(slot, (void *) hook_android_log_write, relro_start, relro_end, page_size);
+                } else if (strcmp(sym_name, "__android_log_buf_write") == 0) {
+                    patch_got_slot(slot, (void *) hook_android_log_buf_write, relro_start, relro_end, page_size);
+                } else if (strcmp(sym_name, "__android_log_log_message") == 0) {
+                    patch_got_slot(slot, (void *) hook_android_log_log_message, relro_start, relro_end, page_size);
+                }
+                continue;
+            }
             if (strcmp(sym_name, "dlopen") == 0) {
                 patch_got_slot(slot, (void *) hook_dlopen, relro_start, relro_end, page_size);
             } else if (strcmp(sym_name, "android_dlopen_ext") == 0) {
@@ -853,6 +893,7 @@ void CrashLogger::init() {
         orig_android_set_abort_message = (void (*)(const char *)) dlsym(RTLD_DEFAULT, "android_set_abort_message");
         orig_android_log_write = (int (*)(int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_write");
         orig_android_log_buf_write = (int (*)(int, int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_buf_write");
+        orig_android_log_log_message = (void (*)(ALogMessageShim *)) dlsym(RTLD_DEFAULT, "__android_log_log_message");
 
         build_device_info();
 
