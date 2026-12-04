@@ -418,11 +418,14 @@ static ssize_t sanitizeReadlinkBuf(char *buf, ssize_t len, size_t bufsiz) {
     std::string s(buf, (size_t) len);
     static const char kHostDataPrefix[] = "/data/user/0/com.google/files/data/user/0/com.pubg.imobile";
     static const char kRealDataPrefix[] = "/data/user/0/com.pubg.imobile";
+    static const char kHostInternalSdPrefix[] = "/data/user/0/com.google/files/SdCard";
     static const char kHostSdPrefix[]   = "/storage/emulated/0/SdCard";
     static const char kRealSdPrefix[]   = "/storage/emulated/0";
 
     if (s.compare(0, sizeof(kHostDataPrefix) - 1, kHostDataPrefix) == 0) {
         s.replace(0, sizeof(kHostDataPrefix) - 1, kRealDataPrefix);
+    } else if (s.compare(0, sizeof(kHostInternalSdPrefix) - 1, kHostInternalSdPrefix) == 0) {
+        s.replace(0, sizeof(kHostInternalSdPrefix) - 1, kRealSdPrefix);
     } else if (s.compare(0, sizeof(kHostSdPrefix) - 1, kHostSdPrefix) == 0) {
         s.replace(0, sizeof(kHostSdPrefix) - 1, kRealSdPrefix);
     } else {
