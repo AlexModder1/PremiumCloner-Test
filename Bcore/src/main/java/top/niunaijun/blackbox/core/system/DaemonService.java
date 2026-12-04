@@ -1,9 +1,11 @@
 package top.niunaijun.blackbox.core.system;
 
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -49,7 +51,28 @@ public class DaemonService extends Service {
     }
     
     private void showNotification() {
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(getApplicationContext(), getPackageName() + ".vbox_core").setPriority(NotificationCompat.PRIORITY_MAX);
+        String channelId = getPackageName() + ".vbox_core";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && nm.getNotificationChannel(channelId) == null) {
+                NotificationChannel channel = new NotificationChannel(
+                        channelId,
+                        "Virtual Core",
+                        NotificationManager.IMPORTANCE_LOW
+                );
+                channel.setShowBadge(false);
+                nm.createNotificationChannel(channel);
+            }
+        }
+        int smallIcon = getApplicationInfo().icon != 0
+                ? getApplicationInfo().icon
+                : android.R.drawable.stat_sys_download_done;
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(getApplicationContext(), channelId)
+                .setSmallIcon(smallIcon)
+                .setContentTitle("Virtual Engine")
+                .setContentText("Running")
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOngoing(true);
         startForeground(NOTIFY_ID, builder.build());
     }
 
