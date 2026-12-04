@@ -173,10 +173,11 @@ public final class ExternalDirsCompat {
             Log.d(TAG, "SANDBOX " + sb + " exists=" + sb.exists() + " probeWrite=" + sbWrote);
             dumpConfig(new File(sb, "RemoteConfig.config"));
             dumpConfig(new File(real, "RemoteConfig.config"));
-            dumpUe4Logs(new File(BEnvironment.getExternalDataDir(packageName), "files"));
+            // NOTE: never walk the UE4 saved tree here. On Android 14-17 listing a large dir under
+            // /storage/emulated/0 (FUSE) can block the calling thread forever in getdents64
+            // (observed: main thread stuck in UnixFileSystem.list0 at Paks/, permanent black screen).
             File realUe = new File("/storage/emulated/0/Android/data/" + packageName + "/files/UE4Game");
             Log.d(TAG, "REAL UE4Game " + realUe + " exists=" + realUe.exists());
-            dumpUe4Logs(new File("/storage/emulated/0/Android/data/" + packageName + "/files"));
             Log.d(TAG, "NOW=" + new java.util.Date());
             File sbUe = new File(BEnvironment.getExternalDataDir(packageName), "files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/UpdateInfo");
             Log.d(TAG, "SANDBOX UpdateInfo " + sbUe + " exists=" + sbUe.isDirectory() + " canWrite=" + sbUe.canWrite());
