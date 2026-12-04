@@ -114,4 +114,12 @@ public class IActivityClientProxy extends ClassInvocationStub {
             return BlackBoxCore.getBActivityManager().getCallingActivity((IBinder) args[0], BActivityThread.getUserId());
         }
     }
+
+    @ProxyMethod("getLaunchedFromPackage")
+    public static class GetLaunchedFromPackage extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return BlackBoxCore.getBActivityManager().getCallingPackage((IBinder) args[0], BActivityThread.getUserId());
+        }
+    }
 }
