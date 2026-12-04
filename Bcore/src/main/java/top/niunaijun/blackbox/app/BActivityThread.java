@@ -441,9 +441,10 @@ public class BActivityThread extends IBActivityThread.Stub {
             boolean ue4Game = packageName != null && (packageName.startsWith("com.pubg.")
                     || packageName.equals("com.tencent.ig") || packageName.equals("com.vng.pubgmobile")
                     || packageName.equals("com.rekoo.pubgm") || packageName.equals("com.tencent.tmgp.pubgmhd"));
-            if (ue4Game) {
-                // Chromium/WebView init inside a virtual UE4 game process is useless and can deadlock startup
-                Log.d(TAG, "bindApp stage: WebView preload skipped for UE4 game");
+            boolean skipWebViewPreload = ue4Game || top.niunaijun.blackbox.core.GmsCore.isGoogleAppOrService(packageName);
+            if (skipWebViewPreload) {
+                // Chromium/WebView init inside UE4 games or GMS processes is unnecessary and can crash/deadlock startup
+                Log.d(TAG, "bindApp stage: WebView preload skipped for " + packageName);
             } else {
                 Log.d(TAG, "bindApp stage: WebView preload begin");
                 try {
