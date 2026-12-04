@@ -561,13 +561,42 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
 
     private void showSettings() {
-        String[] choices = {"All files access", "Refresh installed apps", "File picker", "About PremiumCloner"};
+        String[] choices = {"All files access", "Refresh installed apps", "Import loader ZIP", loaderStatusText(), "Clear loader files (A/B test)", "About PremiumCloner"};
         new AlertDialog.Builder(this).setTitle("PremiumCloner settings").setItems(choices, (dialog, which) -> {
             if (which == 0) requestAllFilesAccess();
             else if (which == 1) loadHostApps();
             else if (which == 2) openLoaderZipPicker();
+            else if (which == 3) showMessage("Loader status", loaderStatusText()
+                    + "\n\nPath:\n" + new File(getFilesDir(), "loader").getAbsolutePath()
+                    + "\n\nVNative loads " + top.niunaijun.blackbox.core.RNative.libtarget
+                    + " from this folder into every virtual game process.");
+            else if (which == 4) confirmClearLoader();
             else showMessage("PremiumCloner", "Virtual app workspace powered by BlackBoxCore.");
         }).show();
+    }
+
+    private String loaderStatusText() {
+        File lib = new File(getFilesDir(), "loader/" + top.niunaijun.blackbox.core.RNative.libtarget);
+        if (!lib.exists()) {
+            return "Loader: not present (off)";
+        }
+        return "Loader: " + top.niunaijun.blackbox.core.RNative.libtarget + " " + (lib.length() / 1024) + " KB";
+    }
+
+    private void confirmClearLoader() {
+        new AlertDialog.Builder(this)
+                .setTitle("Clear loader files?")
+                .setMessage("This deletes everything inside:\n" + new File(getFilesDir(), "loader").getAbsolutePath()
+                        + "\n\nUse this to test whether the loader lib is causing the game to hang. Force-stop PremiumCloner afterwards, then launch the game again.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear", (d, w) -> {
+                    try {
+                        deleteRecursively(new File(getFilesDir(), "loader"));
+                        showMessage("Loader cleared", "Loader folder is now empty.\nForce-stop PremiumCloner and launch the game again.");
+                    } catch (Exception e) {
+                        showMessage("Could not clear loader", safeMessage(e));
+                    }
+                }).show();
     }
 
     // Select a ZIP archive and extract its contents exactly like Downtwo:
