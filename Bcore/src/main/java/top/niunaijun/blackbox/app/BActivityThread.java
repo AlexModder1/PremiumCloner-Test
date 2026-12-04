@@ -155,14 +155,37 @@ public class BActivityThread extends IBActivityThread.Stub {
         }
     }
 
+    private static void dumpBinderAndMemStats(String why) {
+        try {
+            int local = android.os.Debug.getBinderLocalObjectCount();
+            int proxy = android.os.Debug.getBinderProxyObjectCount();
+            int death = android.os.Debug.getBinderDeathObjectCount();
+            String gcCount = android.os.Debug.getRuntimeStat("art.gc.gc-count");
+            Runtime rt = Runtime.getRuntime();
+            long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
+            long maxMb = rt.maxMemory() / (1024L * 1024L);
+            Log.w(TAG, "=== STATS (" + why + "): binderLocal=" + local
+                    + " binderProxy=" + proxy + " binderDeath=" + death
+                    + " gcCount=" + gcCount + " heapMB=" + usedMb + "/" + maxMb + " ===");
+        } catch (Throwable t) {
+            Log.w(TAG, "dumpBinderAndMemStats failed", t);
+        }
+    }
+
     private static void startLoadWatchdog(final String pkg) {
         Thread t = new Thread(() -> {
             try { Thread.sleep(15000L); } catch (InterruptedException e) { return; }
+            dumpBinderAndMemStats("load-phase +15s pkg=" + pkg);
             dumpThreads("load-phase +15s pkg=" + pkg);
             dumpNativeThreads("load-phase +15s pkg=" + pkg);
             try { Thread.sleep(20000L); } catch (InterruptedException e) { return; }
+            dumpBinderAndMemStats("load-phase +35s pkg=" + pkg);
             dumpThreads("load-phase +35s pkg=" + pkg);
             dumpNativeThreads("load-phase +35s pkg=" + pkg);
+            try { Thread.sleep(25000L); } catch (InterruptedException e) { return; }
+            dumpBinderAndMemStats("load-phase +60s pkg=" + pkg);
+            try { Thread.sleep(30000L); } catch (InterruptedException e) { return; }
+            dumpBinderAndMemStats("load-phase +90s pkg=" + pkg);
         }, "PC-LoadWatchdog");
         t.setDaemon(true);
         t.start();

@@ -107,6 +107,30 @@ static GetAbortMessageFn_t sGetAbortMessage = nullptr;
 static void (*orig_android_set_abort_message)(const char *msg) = nullptr;
 static char sAbortMsg[1024] = {0};
 
+static int (*orig_android_log_write)(int prio, const char *tag, const char *text) = nullptr;
+static int (*orig_android_log_buf_write)(int bufID, int prio, const char *tag, const char *text) = nullptr;
+
+static void capture_fatal_log(int prio, const char *tag, const char *text) {
+    if (!text) return;
+    if (prio >= ANDROID_LOG_FATAL ||
+        strstr(text, "JNI ERROR") != nullptr ||
+        strstr(text, "Aborting") != nullptr ||
+        strstr(text, "weak global") != nullptr ||
+        strstr(text, "global reference") != nullptr) {
+        snprintf(sAbortMsg, sizeof(sAbortMsg), "[%s] %.960s", tag ? tag : "?", text);
+    }
+}
+
+static int hook_android_log_write(int prio, const char *tag, const char *text) {
+    capture_fatal_log(prio, tag, text);
+    return orig_android_log_write ? orig_android_log_write(prio, tag, text) : 0;
+}
+
+static int hook_android_log_buf_write(int bufID, int prio, const char *tag, const char *text) {
+    capture_fatal_log(prio, tag, text);
+    return orig_android_log_buf_write ? orig_android_log_buf_write(bufID, prio, tag, text) : 0;
+}
+
 static void hook_android_set_abort_message(const char *msg) {
     if (msg) {
         size_t len = strnlen(msg, sizeof(sAbortMsg) - 1);
@@ -784,6 +808,10 @@ static int dl_iterate_cb(struct dl_phdr_info *info, size_t, void *) {
                 patch_got_slot(slot, (void *) hook_signal, relro_start, relro_end, page_size);
             } else if (strcmp(sym_name, "android_set_abort_message") == 0) {
                 patch_got_slot(slot, (void *) hook_android_set_abort_message, relro_start, relro_end, page_size);
+            } else if (strcmp(sym_name, "__android_log_write") == 0) {
+                patch_got_slot(slot, (void *) hook_android_log_write, relro_start, relro_end, page_size);
+            } else if (strcmp(sym_name, "__android_log_buf_write") == 0) {
+                patch_got_slot(slot, (void *) hook_android_log_buf_write, relro_start, relro_end, page_size);
             }
         }
     };
@@ -823,6 +851,8 @@ void CrashLogger::init() {
         orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
         sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
         orig_android_set_abort_message = (void (*)(const char *)) dlsym(RTLD_DEFAULT, "android_set_abort_message");
+        orig_android_log_write = (int (*)(int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_write");
+        orig_android_log_buf_write = (int (*)(int, int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_buf_write");
 
         build_device_info();
 
