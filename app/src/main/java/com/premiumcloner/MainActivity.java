@@ -174,14 +174,14 @@ public class MainActivity extends Activity {
         hint.setTextSize(13); hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(-1, -2); hintLp.topMargin = dp(8); root.addView(hint, hintLp);
         TextView gmsPill = new TextView(this);
-        boolean gmsReady = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER);
+        boolean gmsReady = BlackBoxCore.get().isInstallGms(BUserHandle.USER_OWNER);
         gmsPill.setText(gmsReady ? "Google Services (GMS): Installed ✓" : "Install Google Services (GMS) for Google Login");
         gmsPill.setTextColor(gmsReady ? Color.rgb(34, 139, 84) : blue);
         gmsPill.setTextSize(12);
         gmsPill.setTypeface(null, Typeface.BOLD);
         gmsPill.setGravity(Gravity.CENTER);
         gmsPill.setPadding(dp(12), dp(8), dp(12), dp(8));
-        gmsPill.setBackground(roundRect(Color.WHITE, 14, Color.rgb(225, 232, 245)));
+        gmsPill.setBackground(round(Color.WHITE, 14));
         gmsPill.setOnClickListener(v -> manageGms());
         LinearLayout.LayoutParams gmsLp = new LinearLayout.LayoutParams(-1, -2);
         gmsLp.topMargin = dp(12);
@@ -574,7 +574,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
 
     private void showSettings() {
-        String gmsLabel = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER)
+        String gmsLabel = BlackBoxCore.get().isInstallGms(BUserHandle.USER_OWNER)
                 ? "Google Services (GMS): Installed"
                 : "Install Google Services (GMS)";
         String[] choices = {"All files access", "Refresh installed apps", gmsLabel, "Import loader ZIP", loaderStatusText(), "Clear loader files (A/B test)", "About PremiumCloner"};
@@ -593,14 +593,14 @@ public class MainActivity extends Activity {
     }
 
     private void manageGms() {
-        boolean installed = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER);
+        boolean installed = BlackBoxCore.get().isInstallGms(BUserHandle.USER_OWNER);
         if (installed) {
             new AlertDialog.Builder(this)
                     .setTitle("Google Services (GMS)")
                     .setMessage("Google Play Services is already installed in the virtual space. Reinstall or uninstall?")
                     .setNegativeButton("Close", null)
                     .setNeutralButton("Uninstall", (d, w) -> {
-                        BlackBoxCore.get().uninstallGApps(BUserHandle.USER_OWNER);
+                        BlackBoxCore.get().uninstallGms(BUserHandle.USER_OWNER);
                         makeHomeUi();
                         showMessage("GMS uninstalled", "Google Services removed from virtual space.");
                     })
@@ -626,7 +626,7 @@ public class MainActivity extends Activity {
             InstallResult result = null;
             Throwable error = null;
             try {
-                result = BlackBoxCore.get().installGApps(BUserHandle.USER_OWNER);
+                result = BlackBoxCore.get().installGms(BUserHandle.USER_OWNER);
             } catch (Throwable t) {
                 error = t;
             }
