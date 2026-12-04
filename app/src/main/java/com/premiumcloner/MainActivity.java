@@ -173,6 +173,19 @@ public class MainActivity extends Activity {
         TextView hint = new TextView(this); hint.setText("Add an app to your private space"); hint.setTextColor(muted);
         hint.setTextSize(13); hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(-1, -2); hintLp.topMargin = dp(8); root.addView(hint, hintLp);
+        TextView gmsPill = new TextView(this);
+        boolean gmsReady = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER);
+        gmsPill.setText(gmsReady ? "Google Services (GMS): Installed ✓" : "Install Google Services (GMS) for Google Login");
+        gmsPill.setTextColor(gmsReady ? Color.rgb(34, 139, 84) : blue);
+        gmsPill.setTextSize(12);
+        gmsPill.setTypeface(null, Typeface.BOLD);
+        gmsPill.setGravity(Gravity.CENTER);
+        gmsPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        gmsPill.setBackground(roundRect(Color.WHITE, 14, Color.rgb(225, 232, 245)));
+        gmsPill.setOnClickListener(v -> manageGms());
+        LinearLayout.LayoutParams gmsLp = new LinearLayout.LayoutParams(-1, -2);
+        gmsLp.topMargin = dp(12);
+        root.addView(gmsPill, gmsLp);
         ScrollView scroll = new ScrollView(this); homeGrid = new LinearLayout(this); homeGrid.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(-1, 0, 1); gridLp.topMargin = dp(20);
         scroll.addView(homeGrid); root.addView(scroll, gridLp);
@@ -561,18 +574,77 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
 
     private void showSettings() {
-        String[] choices = {"All files access", "Refresh installed apps", "Import loader ZIP", loaderStatusText(), "Clear loader files (A/B test)", "About PremiumCloner"};
+        String gmsLabel = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER)
+                ? "Google Services (GMS): Installed"
+                : "Install Google Services (GMS)";
+        String[] choices = {"All files access", "Refresh installed apps", gmsLabel, "Import loader ZIP", loaderStatusText(), "Clear loader files (A/B test)", "About PremiumCloner"};
         new AlertDialog.Builder(this).setTitle("PremiumCloner settings").setItems(choices, (dialog, which) -> {
             if (which == 0) requestAllFilesAccess();
             else if (which == 1) loadHostApps();
-            else if (which == 2) openLoaderZipPicker();
-            else if (which == 3) showMessage("Loader status", loaderStatusText()
+            else if (which == 2) manageGms();
+            else if (which == 3) openLoaderZipPicker();
+            else if (which == 4) showMessage("Loader status", loaderStatusText()
                     + "\n\nPath:\n" + new File(getFilesDir(), "loader").getAbsolutePath()
                     + "\n\nVNative loads " + top.niunaijun.blackbox.core.RNative.libtarget
                     + " from this folder into every virtual game process.");
-            else if (which == 4) confirmClearLoader();
+            else if (which == 5) confirmClearLoader();
             else showMessage("PremiumCloner", "Virtual app workspace powered by BlackBoxCore.");
         }).show();
+    }
+
+    private void manageGms() {
+        boolean installed = BlackBoxCore.get().isInstalledGoogleService(BUserHandle.USER_OWNER);
+        if (installed) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Google Services (GMS)")
+                    .setMessage("Google Play Services is already installed in the virtual space. Reinstall or uninstall?")
+                    .setNegativeButton("Close", null)
+                    .setNeutralButton("Uninstall", (d, w) -> {
+                        BlackBoxCore.get().uninstallGApps(BUserHandle.USER_OWNER);
+                        makeHomeUi();
+                        showMessage("GMS uninstalled", "Google Services removed from virtual space.");
+                    })
+                    .setPositiveButton("Reinstall", (d, w) -> installGmsAsync())
+                    .show();
+            return;
+        }
+        if (!BlackBoxCore.get().isSupportGms()) {
+            showMessage("GMS not found", "Google Play Services (com.google.android.gms) is not installed on this device.");
+            return;
+        }
+        installGmsAsync();
+    }
+
+    private void installGmsAsync() {
+        AlertDialog progress = new AlertDialog.Builder(this)
+                .setTitle("Installing Google Services")
+                .setMessage("Setting up GMS / Play Games inside virtual space, please wait...")
+                .setCancelable(false)
+                .create();
+        progress.show();
+        new Thread(() -> {
+            InstallResult result = null;
+            Throwable error = null;
+            try {
+                result = BlackBoxCore.get().installGApps(BUserHandle.USER_OWNER);
+            } catch (Throwable t) {
+                error = t;
+            }
+            final InstallResult finalResult = result;
+            final Throwable finalError = error;
+            runOnUiThread(() -> {
+                if (!isFinishing()) progress.dismiss();
+                if (finalError != null) {
+                    showMessage("GMS install failed", safeMessage(finalError));
+                } else if (finalResult != null && finalResult.success) {
+                    makeHomeUi();
+                    showMessage("GMS installed", "Google Play Services is now installed in the virtual space. Launch the game and test Google login.");
+                } else {
+                    String msg = finalResult != null && finalResult.msg != null ? finalResult.msg : "Unknown error installing GMS.";
+                    showMessage("GMS install failed", msg);
+                }
+            });
+        }, "gms-install").start();
     }
 
     private String loaderStatusText() {

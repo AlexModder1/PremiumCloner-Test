@@ -60,7 +60,7 @@ public class GmsCore {
 		return action.startsWith("com.google.android.gms") || action.startsWith("com.google.android.gsf") || action.contains(".gms.") || action.contains(".play.");
 	}
 
-    private static InstallResult installPackages(Set<String> list, int userId) {
+    private static InstallResult installPackages(Set<String> list, int userId, boolean strict) {
         BlackBoxCore sBlackBoxCore = BlackBoxCore.get();
         for (String packageName : list) {
             if (sBlackBoxCore.isInstalled(packageName, userId)) {
@@ -74,7 +74,7 @@ public class GmsCore {
             }
 
             InstallResult installResult = sBlackBoxCore.installPackageAsUser(packageName, userId);
-            if (!installResult.success) {
+            if (!installResult.success && (strict || GMS_PKG.equals(packageName))) {
                 return installResult;
             }
         }
@@ -89,17 +89,22 @@ public class GmsCore {
     }
 
     public static InstallResult installGApps(int userId) {
-        Set<String> googleApps = new HashSet<>();
+        Set<String> coreApps = new HashSet<>();
+        coreApps.add(GSF_PKG);
+        coreApps.add(GMS_PKG);
 
-        googleApps.addAll(GOOGLE_SERVICE);
-        googleApps.addAll(GOOGLE_APP);
-
-        InstallResult installResult = installPackages(googleApps, userId);
-        if (!installResult.success) {
+        InstallResult coreResult = installPackages(coreApps, userId, true);
+        if (!coreResult.success) {
             uninstallGApps(userId);
-            return installResult;
+            return coreResult;
         }
-        return installResult;
+
+        Set<String> extraApps = new HashSet<>();
+        extraApps.addAll(GOOGLE_SERVICE);
+        extraApps.addAll(GOOGLE_APP);
+        extraApps.removeAll(coreApps);
+        installPackages(extraApps, userId, false);
+        return new InstallResult();
     }
 
     public static void uninstallGApps(int userId) {
