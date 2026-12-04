@@ -1284,5 +1284,28 @@
             android:enabled="true"
             android:exported="false"
             android:process=":black" />
+        <!-- ===== Twitter login bridge (isolated) ===== -->
+        <activity
+            android:name=".proxy.TwitterCallbackBridgeActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="itop1002112598" />
+                <data android:scheme="msdk1002112598" />
+                <data android:scheme="tencent1106467070" />
+                <data android:scheme="com.pubg.imobile" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".proxy.TwitterLoginKeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":black" />
     </application>
 </manifest>

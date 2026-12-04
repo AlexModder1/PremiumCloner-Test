@@ -1,24 +1,33 @@
 package top.niunaijun.blackbox.utils;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 
 import java.util.Locale;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.proxy.TwitterLoginKeepAliveService;
 
 /**
  * Isolates Twitter/X login handling from Facebook and WhatsApp.
- * - Forces IMSDK_TWITTER_LOGIN_USING_WEB metadata to false when present so IMSDK prefers the host Twitter app.
- * - Redirects Twitter/X OAuth VIEW intents from Chrome/browser to the host com.twitter.android / com.x.android app when installed.
+ * - Forces IMSDK_TWITTER_LOGIN_USING_WEB metadata to false when present.
+ * - Redirects Twitter/X OAuth VIEW intents to host com.twitter.android / com.x.android when installed.
+ * - Arms TwitterCallbackBridgeActivity + keep-alive for iMSDK Twitter CustomTab flows (in-comm1.globh.com).
  */
 public final class TwitterLoginCompat {
     private static final String TAG = "TwitterLoginCompat";
+    private static final String PREFS = "bbox_twitter_callback_bridge";
+    private static final String KEY_GUEST_PACKAGE = "guest_package";
+    private static final String KEY_USER_ID = "user_id";
     private static final String KEY_TWITTER_WEB = "IMSDK_TWITTER_LOGIN_USING_WEB";
     private static final String[] TWITTER_PACKAGES = {"com.twitter.android", "com.x.android"};
 
@@ -78,14 +87,17 @@ public final class TwitterLoginCompat {
         String lowerHost = host.toLowerCase(Locale.ROOT);
 
         if (lowerHost.contains("globh.com")) {
-            String redirectUri = null;
-            try {
-                redirectUri = data.getQueryParameter("redirect_uri");
-            } catch (Throwable ignored) {
+            String path = data.getPath();
+            if (path != null && path.toLowerCase(Locale.ROOT).contains("twitter")) {
+                String guestPackage = BActivityThread.getAppPackageName();
+                if (guestPackage != null && guestPackage.length() > 0) {
+                    saveSession(guestPackage, BActivityThread.getUserId());
+                    startKeepAlive();
+                }
+                Slog.d(TAG, "iMSDK Twitter CustomTab armed: pkg=" + pkg
+                        + " host=" + host + " path=" + path
+                        + " queryKeys=" + safeQueryKeys(data));
             }
-            Slog.d(TAG, "iMSDK CustomTab intent: pkg=" + pkg
-                    + " host=" + host + " path=" + data.getPath()
-                    + " redirect_uri=" + redirectUri);
             return;
         }
 
@@ -136,5 +148,72 @@ public final class TwitterLoginCompat {
             }
         }
         return null;
+    }
+
+    private static String safeQueryKeys(Uri data) {
+        try {
+            return String.valueOf(data.getQueryParameterNames());
+        } catch (Throwable ignored) {
+            return "[]";
+        }
+    }
+
+    private static void saveSession(String guestPackage, int userId) {
+        try {
+            Context context = BlackBoxCore.getContext();
+            if (context == null) return;
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_GUEST_PACKAGE, guestPackage)
+                    .putInt(KEY_USER_ID, userId)
+                    .apply();
+        } catch (Throwable t) {
+            Slog.w(TAG, "Unable to save Twitter callback session: " + t.getMessage());
+        }
+    }
+
+    public static String getGuestPackage(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return prefs.getString(KEY_GUEST_PACKAGE, null);
+    }
+
+    public static int getUserId(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return prefs.getInt(KEY_USER_ID, 0);
+    }
+
+    public static void clearSession(Context context) {
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void startKeepAlive() {
+        try {
+            Context context = BlackBoxCore.getContext();
+            if (context == null) return;
+            Intent keepAlive = new Intent();
+            keepAlive.setComponent(new ComponentName(
+                    BlackBoxCore.getHostPkg(), TwitterLoginKeepAliveService.class.getName()));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(keepAlive);
+            } else {
+                context.startService(keepAlive);
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "Unable to start Twitter keep-alive: " + t.getMessage());
+        }
+    }
+
+    public static void stopKeepAlive(Context context) {
+        try {
+            Intent keepAlive = new Intent();
+            keepAlive.setAction(TwitterLoginKeepAliveService.ACTION_STOP);
+            keepAlive.setComponent(new ComponentName(
+                    context.getPackageName(), TwitterLoginKeepAliveService.class.getName()));
+            context.startService(keepAlive);
+        } catch (Throwable ignored) {
+        }
     }
 }
