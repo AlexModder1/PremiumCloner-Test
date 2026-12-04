@@ -11,7 +11,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
@@ -94,8 +96,19 @@ public final class TwitterLoginCompat {
                     saveSession(guestPackage, BActivityThread.getUserId());
                     startKeepAlive();
                 }
+                String origPkgParam = null;
+                try {
+                    origPkgParam = data.getQueryParameter("package_name");
+                    if (origPkgParam != null && !origPkgParam.equals(BlackBoxCore.getHostPkg())) {
+                        intent.setData(replaceQueryParameter(data, "package_name", BlackBoxCore.getHostPkg()));
+                    }
+                } catch (Throwable t) {
+                    Slog.w(TAG, "Unable to patch package_name param: " + t.getMessage());
+                }
                 Slog.d(TAG, "iMSDK Twitter CustomTab armed: pkg=" + pkg
                         + " host=" + host + " path=" + path
+                        + " orig_package_name=" + origPkgParam
+                        + " -> " + BlackBoxCore.getHostPkg()
                         + " queryKeys=" + safeQueryKeys(data));
             }
             return;
@@ -148,6 +161,29 @@ public final class TwitterLoginCompat {
             }
         }
         return null;
+    }
+
+    private static Uri replaceQueryParameter(Uri source, String key, String replacement) {
+        Uri.Builder builder = source.buildUpon().clearQuery();
+        Set<String> names = source.getQueryParameterNames();
+        boolean found = false;
+        for (String name : names) {
+            List<String> values = source.getQueryParameters(name);
+            if (key.equals(name)) {
+                builder.appendQueryParameter(name, replacement);
+                found = true;
+            } else if (values == null || values.isEmpty()) {
+                builder.appendQueryParameter(name, null);
+            } else {
+                for (String value : values) {
+                    builder.appendQueryParameter(name, value);
+                }
+            }
+        }
+        if (!found) {
+            builder.appendQueryParameter(key, replacement);
+        }
+        return builder.build();
     }
 
     private static String safeQueryKeys(Uri data) {

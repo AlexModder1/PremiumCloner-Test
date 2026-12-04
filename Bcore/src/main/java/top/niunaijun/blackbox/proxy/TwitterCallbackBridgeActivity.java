@@ -42,7 +42,12 @@ public class TwitterCallbackBridgeActivity extends Activity {
             return;
         }
 
-        final Intent target = new Intent(Intent.ACTION_VIEW, callback);
+        Uri guestUri = callback;
+        if (getPackageName().equalsIgnoreCase(callback.getScheme())) {
+            guestUri = callback.buildUpon().scheme(guestPackage).build();
+        }
+
+        final Intent target = new Intent(Intent.ACTION_VIEW, guestUri);
         target.addCategory(Intent.CATEGORY_DEFAULT);
         target.addCategory(Intent.CATEGORY_BROWSABLE);
         target.setPackage(guestPackage);

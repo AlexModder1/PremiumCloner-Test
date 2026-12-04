@@ -1300,6 +1300,9 @@
                 <data android:scheme="msdk1002112598" />
                 <data android:scheme="tencent1106467070" />
                 <data android:scheme="com.pubg.imobile" />
+                <data android:scheme="imsdk" />
+                <data android:scheme="itop" />
+                <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
         <service
