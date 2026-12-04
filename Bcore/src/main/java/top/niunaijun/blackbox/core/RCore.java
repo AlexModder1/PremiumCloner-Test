@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Process;
 import android.text.TextUtils;
 import android.util.Log;
@@ -147,20 +146,7 @@ public class RCore {
                 rule.put("/mnt/sdcard", external.getAbsolutePath());
                 rule.put(String.format("/mnt/user/%d/primary", systemUserId), external.getAbsolutePath());
                 rule.put(String.format("/mnt/pass_through/%d/emulated/%d", systemUserId, systemUserId), external.getAbsolutePath());
-
-                String obbTarget = null;
-                File legacySandboxObb = new File(Environment.getExternalStorageDirectory(), "SdCard/Android/obb/" + packageName);
-                File realObb = new File(Environment.getExternalStorageDirectory(), "Android/obb/" + packageName);
-                if (hasObbFiles(legacySandboxObb)) {
-                    obbTarget = legacySandboxObb.getAbsolutePath();
-                } else if (hasObbFiles(realObb)) {
-                    obbTarget = realObb.getAbsolutePath();
-                }
-                if (obbTarget != null) {
-                    rule.put("/sdcard/Android/obb/" + packageName, obbTarget);
-                    rule.put(String.format("/storage/emulated/%d/Android/obb/%s", systemUserId, packageName), obbTarget);
-                }
-
+                
                 blackRule.add("/sdcard/Pictures");
                 blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
             }
@@ -202,17 +188,5 @@ public class RCore {
         String cmdline = new File(BEnvironment.getProcDir(appPid), "cmdline").getAbsolutePath();
         rule.put(proc + "cmdline", cmdline);
         rule.put(selfProc + "cmdline", cmdline);
-    }
-
-    private static boolean hasObbFiles(File dir) {
-        if (dir == null || !dir.isDirectory()) return false;
-        File[] files = dir.listFiles();
-        if (files == null) return false;
-        for (File f : files) {
-            if (f != null && f.isFile() && f.getName().endsWith(".obb")) {
-                return true;
-            }
-        }
-        return false;
     }
 }
