@@ -264,6 +264,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int flags = MethodParameterUtils.toInt(args[0]);
             List<PackageInfo> installedPackages = BlackBoxCore.getBPackageManager().getInstalledPackages(flags, BActivityThread.getUserId());
+            Class<?> returnType = method.getReturnType();
+            if (returnType != null && "android.content.pm.PackageInfoList".equals(returnType.getName())) {
+                try {
+                    return returnType.getConstructor(List.class).newInstance(installedPackages);
+                } catch (Throwable ignored) {
+                }
+            }
             return ParceledListSliceCompat.create(installedPackages);
         }
     }

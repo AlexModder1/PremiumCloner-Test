@@ -29,6 +29,10 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     }
 
     public static IServiceConnection createProxy(IServiceConnection base, Intent intent) {
+        return createProxy(base, intent, null);
+    }
+
+    public static IServiceConnection createProxy(IServiceConnection base, Intent intent, ComponentName fallbackComponent) {
         final IBinder iBinder = base.asBinder();
         ServiceConnectionDelegate delegate = sServiceConnectDelegate.get(iBinder);
         if (delegate == null) {
@@ -46,7 +50,10 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
             } catch (RemoteException e) {
                 e.printStackTrace();
             }
-            delegate = new ServiceConnectionDelegate(base, intent.getComponent());
+            ComponentName target = intent != null && intent.getComponent() != null
+                    ? intent.getComponent()
+                    : fallbackComponent;
+            delegate = new ServiceConnectionDelegate(base, target);
             sServiceConnectDelegate.put(iBinder, delegate);
             }
         }
@@ -59,18 +66,19 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     }
 
     public void connected(ComponentName name, IBinder service, boolean dead) throws RemoteException {
+        ComponentName resolvedName = mComponentName != null ? mComponentName : name;
         if (BuildCompat.isOreo()) {
             try {
-                BRIServiceConnectionO.get(mConn).connected(mComponentName, service, dead);
+                BRIServiceConnectionO.get(mConn).connected(resolvedName, service, dead);
                 return;
             } catch (Throwable t) {
                 // Android 17 removed the 3-arg overload; fall back to the 4-arg one (no session)
-                if (forwardWithSession(service, null, dead)) return;
+                if (forwardWithSession(resolvedName, service, null, dead)) return;
                 if (t instanceof RemoteException) throw (RemoteException) t;
                 throw new RemoteException(String.valueOf(t));
             }
         } else {
-            mConn.connected(name, service);
+            mConn.connected(resolvedName, service);
         }
     }
 
@@ -81,19 +89,20 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
      */
     public void connected(ComponentName name, IBinder service, android.app.IBinderSession session, boolean dead)
             throws RemoteException {
-        if (!forwardWithSession(service, session, dead)) {
-            connected(name, service, dead);
+        ComponentName resolvedName = mComponentName != null ? mComponentName : name;
+        if (!forwardWithSession(resolvedName, service, session, dead)) {
+            connected(resolvedName, service, dead);
         }
     }
 
-    private boolean forwardWithSession(IBinder service, Object session, boolean dead) throws RemoteException {
+    private boolean forwardWithSession(ComponentName resolvedName, IBinder service, Object session, boolean dead) throws RemoteException {
         try {
             Class<?> iface = Class.forName("android.app.IServiceConnection");
             for (Method m : iface.getMethods()) {
                 if (!"connected".equals(m.getName())) continue;
                 Class<?>[] p = m.getParameterTypes();
                 if (p.length == 4 && p[3] == boolean.class) {
-                    m.invoke(mConn, mComponentName, service, session, dead);
+                    m.invoke(mConn, resolvedName, service, session, dead);
                     return true;
                 }
             }

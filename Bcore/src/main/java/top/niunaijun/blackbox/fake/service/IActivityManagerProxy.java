@@ -324,7 +324,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         args[2] = proxyIntent;
 
         if (connection != null) {
-            IServiceConnection proxy = ServiceConnectionDelegate.createProxy(connection, intent);
+            ComponentName resolvedComp = new ComponentName(
+                    resolveInfo.serviceInfo.packageName, resolveInfo.serviceInfo.name);
+            IServiceConnection proxy = ServiceConnectionDelegate.createProxy(connection, intent, resolvedComp);
             args[4] = proxy;
             WeakReference<?> weakReference = BRLoadedApkServiceDispatcherInnerConnection.get(connection).mDispatcher();
             if (weakReference != null && weakReference.get() != null) {
