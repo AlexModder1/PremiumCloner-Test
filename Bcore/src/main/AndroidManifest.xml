@@ -1296,7 +1296,6 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="itoptwitter1450" />
                 <data android:scheme="itop100211259835" />
                 <data android:scheme="itop1002112598fit35" />
                 <data android:scheme="itop1002112598" />

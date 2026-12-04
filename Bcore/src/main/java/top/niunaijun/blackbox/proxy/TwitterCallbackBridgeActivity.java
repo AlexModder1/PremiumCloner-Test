@@ -79,7 +79,6 @@ public class TwitterCallbackBridgeActivity extends Activity {
     }
 
     private void finishBridge() {
-        TwitterWebLoginActivity.finishIfActive();
         TwitterLoginCompat.stopKeepAlive(this);
         TwitterLoginCompat.clearSession(this);
         finish();
