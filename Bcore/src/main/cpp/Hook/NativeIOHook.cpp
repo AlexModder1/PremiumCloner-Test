@@ -628,6 +628,7 @@ static int new_chmod(const char *pathname, mode_t mode) {
 }
 
 static DIR *new_opendir(const char *name) {
+    recordIoTrace("opendir", name, __builtin_return_address(0));
     if (shouldRedirect(name)) {
         std::string r = IO::redirectPathStr(name);
         return orig_opendir(r.c_str());

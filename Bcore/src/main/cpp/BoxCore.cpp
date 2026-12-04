@@ -236,12 +236,17 @@ void enableIO(JNIEnv *env, jclass clazz) {
     nativeHook(env);
 }
 
+void dumpRecentIoCalls(JNIEnv *env, jclass clazz) {
+    NativeIOHook::dumpRecentCalls(-1);
+}
+
 static JNINativeMethod gMethods[] = {
         {"hideXposed", "()V",                                   (void *) hideXposed},
         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
         {"enableIO",   "()V",                                   (void *) enableIO},
         {"setWorkingDirectory", "(Ljava/lang/String;)Z",        (void *) setWorkingDirectory},
         {"init",       "(I)V",                                  (void *) init},
+        {"dumpRecentIoCalls", "()V",                            (void *) dumpRecentIoCalls},
 };
 
 int registerNativeMethods(JNIEnv *env, const char *className,

@@ -37,6 +37,7 @@ public class RNative {
     public static native boolean setWorkingDirectory(String path);
     public static native void addIORule(String targetPath, String relocatePath);
     public static native void hideXposed();
+    public static native void dumpRecentIoCalls();
     
     @Keep
     public static int getCallingUid(int origCallingUid) {

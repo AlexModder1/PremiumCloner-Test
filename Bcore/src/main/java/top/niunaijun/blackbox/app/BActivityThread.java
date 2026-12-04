@@ -138,8 +138,13 @@ public class BActivityThread extends IBActivityThread.Stub {
                         if (lp > 0 && lp + 2 < stat.length()) state = stat.substring(lp + 2, lp + 3);
                     }
                     Log.w(TAG, "  tid=" + tid + " name=" + comm + " state=" + state + " wchan=" + wchan);
+                    if ((wchan != null && wchan.contains("fuse")) || "D".equals(state)) {
+                        String sys = readSmall(new File(task, tid + "/syscall"));
+                        Log.w(TAG, "    STUCK_SYSCALL tid=" + tid + ": " + sys);
+                    }
                 }
             }
+            top.niunaijun.blackbox.core.RNative.dumpRecentIoCalls();
         } catch (Throwable t) {
             Log.w(TAG, "dumpNativeThreads failed", t);
         }
