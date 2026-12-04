@@ -85,6 +85,40 @@ import org.lsposed.lsparanoid.Obfuscate;
 @Obfuscate
 public class BActivityThread extends IBActivityThread.Stub {
     public static final String TAG = "BActivityThread";
+
+    // ---- startup watchdog (diagnostic) ----
+    private static volatile boolean sAppCreateDone = false;
+    private static volatile long sBindStartMs = 0L;
+    private static volatile boolean sWatchdogStarted = false;
+
+    private static void startStartupWatchdog(final String pkg) {
+        if (sWatchdogStarted) return;
+        sWatchdogStarted = true;
+        sBindStartMs = System.currentTimeMillis();
+        Thread t = new Thread(() -> {
+            long[] checkpoints = {6000L, 15000L, 30000L};
+            for (long cp : checkpoints) {
+                long wait = sBindStartMs + cp - System.currentTimeMillis();
+                if (wait > 0) {
+                    try { Thread.sleep(wait); } catch (InterruptedException e) { return; }
+                }
+                if (sAppCreateDone) return;
+                dumpThreads("+" + (System.currentTimeMillis() - sBindStartMs) + "ms pkg=" + pkg);
+            }
+        }, "PC-StartupWatchdog");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void dumpThreads(String why) {
+        Log.w(TAG, "=== STARTUP WATCHDOG: application onCreate not done yet " + why);
+        for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+            Thread th = e.getKey();
+            Log.w(TAG, "thread \"" + th.getName() + "\" id=" + th.getId() + " state=" + th.getState());
+            for (StackTraceElement el : e.getValue()) Log.w(TAG, "    at " + el);
+        }
+        Log.w(TAG, "=== STARTUP WATCHDOG END");
+    }
     private static final Object mConfigLock = new Object();
     private static volatile BActivityThread sBActivityThread;
     private AppConfig mAppConfig;
@@ -246,6 +280,7 @@ public class BActivityThread extends IBActivityThread.Stub {
     public synchronized void handleBindApplication(String packageName, String processName) {
         if (isInit())
             return;
+        startStartupWatchdog(packageName);
         try {
             CrashHandler.create();
         } catch (Throwable ignored) {
@@ -314,7 +349,9 @@ public class BActivityThread extends IBActivityThread.Stub {
             // ⚡ RE-FIX sCurrentUser after Application created (Android 14/15/17 lazy-init resets it)
             try { top.niunaijun.blackbox.utils.ExternalDirsCompat.fix(packageName); } catch (Throwable ignored) {}
             try { top.niunaijun.blackbox.utils.ExternalDirsCompat.diagnose(application, packageName); } catch (Throwable ignored) {}
+            Log.d(TAG, "bindApp stage: diagnose done, app=" + application.getClass().getName());
             ContextCompat.fix((Context) BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext());
+            Log.d(TAG, "bindApp stage: system context fixed");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && "com.tencent.mm:recovery".equals(processName)) {
                 fixWeChatRecovery(mInitialApplication);
             }
@@ -322,19 +359,33 @@ public class BActivityThread extends IBActivityThread.Stub {
             BRActivityThread.get(BlackBoxCore.mainThread())._set_mInitialApplication(mInitialApplication);
             List<ProviderInfo> providers;
             installProviders(mInitialApplication, bindData.processName, bindData.providers);
-            try {
-				// Preload WebView to avoid "No WebView installed" crash
-		    	new WebView(mInitialApplication).destroy();
-			} catch (Throwable e) {
-				e.printStackTrace();
-			}
+            Log.d(TAG, "bindApp stage: providers installed (" + (bindData.providers == null ? 0 : bindData.providers.size()) + ")");
+            boolean ue4Game = packageName != null && (packageName.startsWith("com.pubg.")
+                    || packageName.equals("com.tencent.ig") || packageName.equals("com.vng.pubgmobile")
+                    || packageName.equals("com.rekoo.pubgm") || packageName.equals("com.tencent.tmgp.pubgmhd"));
+            if (ue4Game) {
+                // Chromium/WebView init inside a virtual UE4 game process is useless and can deadlock startup
+                Log.d(TAG, "bindApp stage: WebView preload skipped for UE4 game");
+            } else {
+                Log.d(TAG, "bindApp stage: WebView preload begin");
+                try {
+                    // Preload WebView to avoid "No WebView installed" crash
+                    new WebView(mInitialApplication).destroy();
+                } catch (Throwable e) {
+                    e.printStackTrace();
+                }
+                Log.d(TAG, "bindApp stage: WebView preload end");
+            }
             try {
 				fixAiLiaoPhoto(mInitialApplication);
 			} catch (Throwable e) {
 				e.printStackTrace();
 			}
             onBeforeApplicationOnCreate(packageName, processName, application);
+            Log.d(TAG, "bindApp stage: calling Application.onCreate");
             AppInstrumentation.get().callApplicationOnCreate(application);
+            sAppCreateDone = true;
+            Log.d(TAG, "bindApp stage: Application.onCreate returned");
             onAfterApplicationOnCreate(packageName, processName, application);
             try { top.niunaijun.blackbox.utils.WhatsAppLoginCompat.installClipboardWatcher(application); } catch (Throwable ignored) {}
             HookManager.get().checkEnv(HCallbackStub.class);
