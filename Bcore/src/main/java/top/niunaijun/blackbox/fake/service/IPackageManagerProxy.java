@@ -154,6 +154,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 			}
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BActivityThread.getUserId());
             if (packageInfo != null) {
+                if (packageInfo.applicationInfo != null && GmsCore.GMS_PKG.equals(BActivityThread.getAppPackageName())) {
+                    packageInfo.applicationInfo.uid = BlackBoxCore.getHostUid();
+                }
 				if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
 					int apkSigners = (packageInfo.signingInfo != null && android.os.Build.VERSION.SDK_INT >= 28 && packageInfo.signingInfo.getApkContentsSigners() != null)
 							? packageInfo.signingInfo.getApkContentsSigners().length : -1;
@@ -176,6 +179,34 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                             + ", sigs=" + (hostInfo != null && hostInfo.signatures != null ? hostInfo.signatures.length : -1));
                 }
                 return hostInfo;
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+    }
+
+    @ProxyMethod("getPackageInfoVersioned")
+    public static class GetPackageInfoVersioned extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args != null && args.length >= 2 && args[0] instanceof VersionedPackage) {
+                VersionedPackage vp = (VersionedPackage) args[0];
+                String packageName = vp.getPackageName();
+                int flags = MethodParameterUtils.toInt(args[1]);
+                Slog.d(TAG, "getPackageInfoVersioned pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags));
+                if (GmsCore.isGoogleAppOrService(packageName)) {
+                    return method.invoke(who, args);
+                }
+                PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BActivityThread.getUserId());
+                if (packageInfo != null) {
+                    if (packageInfo.applicationInfo != null && GmsCore.GMS_PKG.equals(BActivityThread.getAppPackageName())) {
+                        packageInfo.applicationInfo.uid = BlackBoxCore.getHostUid();
+                    }
+                    return packageInfo;
+                }
+            }
+            try {
+                return method.invoke(who, args);
             } catch (Throwable ignored) {
                 return null;
             }
@@ -308,18 +339,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 				return method.invoke(who, args);
 			}
             if (applicationInfo != null) {
+				if (GmsCore.GMS_PKG.equals(BActivityThread.getAppPackageName())) {
+					applicationInfo.uid = BlackBoxCore.getHostUid();
+				}
 				top.niunaijun.blackbox.utils.TwitterLoginCompat.patchApplicationInfo(applicationInfo);
 				return applicationInfo;
 			}
-            // TEST B: expose real-device ApplicationInfo for diagnostic checks.
             try {
-                PackageInfo hostInfo = (PackageInfo) method.invoke(who, args);
-                if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
-                    Slog.d(TAG, "GetPackageInfo(HOST) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
-                            + ", info=" + (hostInfo != null)
-                            + ", sigs=" + (hostInfo != null && hostInfo.signatures != null ? hostInfo.signatures.length : -1));
-                }
-                return hostInfo;
+                return method.invoke(who, args);
             } catch (Throwable ignored) {
                 return null;
             }
@@ -597,6 +624,103 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             // FIX: Google Play Services ke liye
             return PackageManager.SIGNATURE_MATCH;
+        }
+    }
+
+    private static boolean matchesCert(PackageInfo pkgInfo, byte[] cert, int type) {
+        if (pkgInfo == null || cert == null) {
+            return false;
+        }
+        Signature[] sigs = pkgInfo.signatures;
+        if ((sigs == null || sigs.length == 0) && Build.VERSION.SDK_INT >= 28 && pkgInfo.signingInfo != null) {
+            sigs = pkgInfo.signingInfo.getApkContentsSigners();
+        }
+        if (sigs == null) {
+            return false;
+        }
+        for (Signature sig : sigs) {
+            if (sig == null) continue;
+            byte[] raw = sig.toByteArray();
+            if (type == PackageManager.CERT_INPUT_RAW_X509 && Arrays.equals(raw, cert)) {
+                return true;
+            }
+            if (type == PackageManager.CERT_INPUT_SHA256) {
+                try {
+                    byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(raw);
+                    if (Arrays.equals(digest, cert)) {
+                        return true;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return false;
+    }
+
+    @ProxyMethod("hasSigningCertificate")
+    public static class HasSigningCertificate extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args != null && args.length >= 3 && args[0] instanceof String && args[1] instanceof byte[]) {
+                String pkg = (String) args[0];
+                byte[] cert = (byte[]) args[1];
+                int type = MethodParameterUtils.toInt(args[2]);
+                if (GmsCore.isGoogleAppOrService(pkg)) {
+                    boolean hostMatch = (boolean) method.invoke(who, args);
+                    Slog.d(TAG, "hasSigningCertificate(GMS) pkg=" + pkg + ", type=" + type + ", match=" + hostMatch);
+                    return hostMatch;
+                }
+                int flags = Build.VERSION.SDK_INT >= 28
+                        ? (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)
+                        : PackageManager.GET_SIGNATURES;
+                PackageInfo pkgInfo = BlackBoxCore.getBPackageManager().getPackageInfo(pkg, flags, BActivityThread.getUserId());
+                if (pkgInfo != null) {
+                    boolean match = matchesCert(pkgInfo, cert, type);
+                    Slog.d(TAG, "hasSigningCertificate(B) pkg=" + pkg + ", type=" + type + ", match=" + match);
+                    return match;
+                }
+            }
+            return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("hasUidSigningCertificate")
+    public static class HasUidSigningCertificate extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args != null && args.length >= 3 && args[1] instanceof byte[]) {
+                int uid = MethodParameterUtils.toInt(args[0]);
+                byte[] cert = (byte[]) args[1];
+                int type = MethodParameterUtils.toInt(args[2]);
+                int flags = Build.VERSION.SDK_INT >= 28
+                        ? (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)
+                        : PackageManager.GET_SIGNATURES;
+                String[] pkgs = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
+                if (pkgs != null) {
+                    for (String pkg : pkgs) {
+                        PackageInfo pkgInfo = BlackBoxCore.getBPackageManager().getPackageInfo(pkg, flags, BActivityThread.getUserId());
+                        if (matchesCert(pkgInfo, cert, type)) {
+                            Slog.d(TAG, "hasUidSigningCertificate(B) uid=" + uid + ", pkg=" + pkg + ", match=true");
+                            return true;
+                        }
+                    }
+                }
+                if (uid == BlackBoxCore.getHostUid()) {
+                    List<PackageInfo> installed = BlackBoxCore.getBPackageManager().getInstalledPackages(flags, BActivityThread.getUserId());
+                    if (installed != null) {
+                        for (PackageInfo pkgInfo : installed) {
+                            if (matchesCert(pkgInfo, cert, type)) {
+                                Slog.d(TAG, "hasUidSigningCertificate(host->B) uid=" + uid + ", pkg=" + pkgInfo.packageName + ", match=true");
+                                return true;
+                            }
+                        }
+                    }
+                    boolean hostMatch = (boolean) method.invoke(who, args);
+                    Slog.d(TAG, "hasUidSigningCertificate(host) uid=" + uid + ", match=" + hostMatch);
+                    return hostMatch;
+                }
+            }
+            return method.invoke(who, args);
         }
     }
     
