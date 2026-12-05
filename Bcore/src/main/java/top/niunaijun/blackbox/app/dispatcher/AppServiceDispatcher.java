@@ -30,6 +30,7 @@ import static android.app.Service.START_NOT_STICKY;
 public class AppServiceDispatcher {
     private static final AppServiceDispatcher sServiceDispatcher = new AppServiceDispatcher();
     private final Map<Intent.FilterComparison, ServiceRecord> mService = new HashMap<>();
+    private final Map<String, ServiceRecord> mServiceByClass = new HashMap<>();
     private final Handler mHandler = BlackBoxCore.get().getHandler();
 
     public static AppServiceDispatcher get() {
@@ -103,7 +104,7 @@ public class AppServiceDispatcher {
 
     public void onDestroy() {
         if (mService.size() > 0) {
-            for (ServiceRecord record : mService.values()) {
+            for (ServiceRecord record : new java.util.HashSet<>(mService.values())) {
                 try {
                     record.getService().onDestroy();
                 } catch (Throwable e) {
@@ -112,6 +113,7 @@ public class AppServiceDispatcher {
             }
         }
         mService.clear();
+        mServiceByClass.clear();
     }
 
     public void onConfigurationChanged(Configuration newConfig) {
@@ -211,6 +213,7 @@ public class AppServiceDispatcher {
                     mHandler.post(() -> record.getService().onDestroy());
                     BlackBoxCore.getBActivityManager().onServiceDestroy(intent, BActivityThread.getUserId());
                     mService.remove(new Intent.FilterComparison(intent));
+                    mServiceByClass.remove(record.getService().getClass().getName());
                 }
             } catch (Throwable e) {
                 e.printStackTrace();
@@ -231,6 +234,11 @@ public class AppServiceDispatcher {
         if (record != null && record.getService() != null) {
             return record.getService();
         }
+        ServiceRecord existingByClass = mServiceByClass.get(serviceInfo.name);
+        if (existingByClass != null && existingByClass.getService() != null) {
+            mService.put(new Intent.FilterComparison(intent), existingByClass);
+            return existingByClass.getService();
+        }
 
         Service service = BActivityThread.currentActivityThread().createService(serviceInfo, token);
         if (service == null) {
@@ -240,6 +248,7 @@ public class AppServiceDispatcher {
         record = new ServiceRecord();
         record.setService(service);
         mService.put(new Intent.FilterComparison(intent), record);
+        mServiceByClass.put(serviceInfo.name, record);
         return service;
     }
 }
