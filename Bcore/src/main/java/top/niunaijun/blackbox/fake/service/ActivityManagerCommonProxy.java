@@ -47,6 +47,23 @@ public class ActivityManagerCommonProxy {
             MethodParameterUtils.replaceFirstAppPkg(args);
             Intent intent = getIntent(args);
             Slog.d(TAG, "Hook in : " + intent);
+            if (intent != null && intent.getComponent() != null
+                    && "com.google.android.gms.common.api.GoogleApiActivity".equals(intent.getComponent().getClassName())) {
+                try {
+                    Bundle extras = intent.getExtras();
+                    if (extras != null) {
+                        Object pi = extras.get("pending_intent");
+                        String piInfo = "null";
+                        if (pi instanceof android.app.PendingIntent) {
+                            android.app.PendingIntent p = (android.app.PendingIntent) pi;
+                            piInfo = p + " creator=" + p.getCreatorPackage() + ":" + p.getCreatorUid();
+                        }
+                        Slog.d(TAG, "GoogleApiActivity extras: error_code=" + extras.get("error_code")
+                                + ", failing_client_id=" + extras.get("failing_client_id")
+                                + ", pending_intent=" + piInfo);
+                    }
+                } catch (Throwable ignored) {}
+            }
             
             // NULL CHECK - FIX CRASH
             if (intent == null) {
