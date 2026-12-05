@@ -13,6 +13,7 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
 import top.niunaijun.blackbox.fake.hook.ScanClass;
+import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.TaskDescriptionCompat;
 
 /**
@@ -45,6 +46,14 @@ public class IActivityTaskManagerProxy extends BinderInvocationStub {
     @Override
     public boolean isBadEnv() {
         return false;
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        if (method.getName().contains("IntentSender")) {
+            Slog.d(TAG, "IActivityTaskManager.invoke: " + method.getName());
+        }
+        return super.invoke(proxy, method, args);
     }
 
     @ProxyMethod("setTaskDescription")

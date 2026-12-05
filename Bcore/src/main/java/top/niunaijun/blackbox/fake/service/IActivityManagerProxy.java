@@ -118,6 +118,17 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         addMethodHook(new PkgMethodProxy("getAppStartMode"));
         addMethodHook(new PkgMethodProxy("setAppLockedVerifying"));
         addMethodHook(new PkgMethodProxy("reportJunkFromApp"));
+        addMethodHook("getIntentSender", new GetIntentSender());
+        addMethodHook("getIntentSenderWithSourceToken", new GetIntentSender());
+        addMethodHook("getIntentSenderWithFeature", new GetIntentSender());
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        if (method.getName().contains("IntentSender")) {
+            Slog.d(TAG, "IActivityManager.invoke: " + method.getName());
+        }
+        return super.invoke(proxy, method, args);
     }
 
     @ProxyMethod("getContentProvider")
