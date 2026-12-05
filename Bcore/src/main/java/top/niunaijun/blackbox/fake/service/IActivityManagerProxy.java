@@ -167,7 +167,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 			ProviderInfo providerInfo = BlackBoxCore.getBPackageManager().resolveContentProvider(authority, FileUtils.FileMode.MODE_IWUSR, BActivityThread.getUserId());
 
 			if (providerInfo == null) {
-				return method.invoke(who, args);
+				Object content = method.invoke(who, args);
+				if (content != null) {
+					ContentProviderDelegate.update(content, authority);
+				}
+				return content;
 			}
 
 			IBinder providerBinder = null;
@@ -177,7 +181,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 				AppConfig appConfig = BlackBoxCore.getBActivityManager().initProcess(providerInfo.packageName, providerInfo.processName, BActivityThread.getUserId());
 
 				if (appConfig == null) {
-					return method.invoke(who, args);
+					Object content = method.invoke(who, args);
+					if (content != null) {
+						ContentProviderDelegate.update(content, authority);
+					}
+					return content;
 				}
 
 				if (appConfig.bpid != BActivityThread.getAppPid()) {
@@ -185,7 +193,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 				}
 
 				if (providerBinder == null) {
-					return method.invoke(who, args);
+					Object content = method.invoke(who, args);
+					if (content != null) {
+						ContentProviderDelegate.update(content, authority);
+					}
+					return content;
 				}
 
 				args[authIndex] = ProxyManifest.getProxyAuthorities(appConfig.bpid);

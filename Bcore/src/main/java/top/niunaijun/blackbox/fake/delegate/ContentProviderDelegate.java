@@ -44,7 +44,7 @@ public class ContentProviderDelegate {
             iInterface = BRIActivityManagerContentProviderHolder.get(holder).provider();
         }
 
-        if (iInterface instanceof Proxy)
+        if (iInterface == null || iInterface instanceof Proxy)
             return;
         IInterface bContentProvider;
         switch (auth) {

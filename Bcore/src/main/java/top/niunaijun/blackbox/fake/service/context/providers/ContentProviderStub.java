@@ -51,11 +51,17 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
             return method.invoke(mBase, args);
         }
         if (args != null && args.length > 0) {
-            Object arg = args[0];
-            if (arg instanceof String) {
+            if (args[0] instanceof String) {
                 args[0] = mAppPkg;
-            } else if (arg.getClass().getName().equals(BRAttributionSource.getRealClass().getName())) {
-                ContextCompat.fixAttributionSourceState(arg, BlackBoxCore.getHostUid());
+            }
+            Class<?> attrSourceClass = BRAttributionSource.getRealClass();
+            if (attrSourceClass != null) {
+                String attrSourceName = attrSourceClass.getName();
+                for (Object arg : args) {
+                    if (arg != null && arg.getClass().getName().equals(attrSourceName)) {
+                        ContextCompat.fixAttributionSourceState(arg, BlackBoxCore.getHostUid());
+                    }
+                }
             }
         }
         try {
