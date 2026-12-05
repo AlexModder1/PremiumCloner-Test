@@ -145,7 +145,12 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
                     || top.niunaijun.blackbox.utils.StoragePermissionCompat.shouldGrant(args)) {
                 return android.content.pm.PackageManager.PERMISSION_GRANTED;
             }
-            return method.invoke(who, args);
+            Object res = method.invoke(who, args);
+            if (res instanceof Integer && (Integer) res != PackageManager.PERMISSION_GRANTED
+                    && top.niunaijun.blackbox.core.GmsCore.GMS_PKG.equals(top.niunaijun.blackbox.app.BActivityThread.getAppPackageName())) {
+                top.niunaijun.blackbox.utils.Slog.d(TAG, "checkPermission DENIED: " + java.util.Arrays.toString(args));
+            }
+            return res;
         }
     }
 
@@ -157,7 +162,12 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
                     || top.niunaijun.blackbox.utils.StoragePermissionCompat.shouldGrant(args)) {
                 return android.content.pm.PackageManager.PERMISSION_GRANTED;
             }
-            return method.invoke(who, args);
+            Object res = method.invoke(who, args);
+            if (res instanceof Integer && (Integer) res != PackageManager.PERMISSION_GRANTED
+                    && top.niunaijun.blackbox.core.GmsCore.GMS_PKG.equals(top.niunaijun.blackbox.app.BActivityThread.getAppPackageName())) {
+                top.niunaijun.blackbox.utils.Slog.d(TAG, "checkUidPermission DENIED: " + java.util.Arrays.toString(args));
+            }
+            return res;
         }
     }
 

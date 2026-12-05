@@ -193,7 +193,7 @@ public class PackageManagerCompat {
             base = BlackBoxCore.getContext().getPackageManager().getPackageInfo(p.packageName, flags);
         } catch (PackageManager.NameNotFoundException ignored) {
         }
-        if ((flags & PackageManager.GET_SIGNATURES) != 0) {
+        if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
             if (base == null || base.signatures == null) {
                 pi.signatures = p.mSignatures;
             } else {
@@ -201,7 +201,7 @@ public class PackageManagerCompat {
             }
         }
         if (BuildCompat.isPie()) {
-            if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0) {
+            if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
                 if (base != null && base.signingInfo != null && base.signingInfo.getApkContentsSigners() != null) {
                     pi.signingInfo = base.signingInfo;
                 } else {

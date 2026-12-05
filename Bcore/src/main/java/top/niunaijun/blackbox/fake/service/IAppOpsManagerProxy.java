@@ -71,6 +71,9 @@ public class IAppOpsManagerProxy extends BinderInvocationStub {
     public static class CheckPackage extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (top.niunaijun.blackbox.core.GmsCore.GMS_PKG.equals(top.niunaijun.blackbox.app.BActivityThread.getAppPackageName())) {
+                top.niunaijun.blackbox.utils.Slog.d("IAppOpsManagerProxy", "checkPackage args=" + java.util.Arrays.toString(args));
+            }
             // todo
             return AppOpsManager.MODE_ALLOWED;
         }
