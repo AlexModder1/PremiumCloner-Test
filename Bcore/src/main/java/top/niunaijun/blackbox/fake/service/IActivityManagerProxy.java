@@ -481,6 +481,22 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         ProxyPendingRecord.saveStub(shadow, intent, BActivityThread.getUserId());
                         intents[i] = shadow;
                         break;
+                    case ActivityManagerCompat.INTENT_SENDER_BROADCAST:
+                        if (intent != null) {
+                            if (originalTargetIntent == null) {
+                                originalTargetIntent = new Intent(intent);
+                            }
+                            java.util.List<ResolveInfo> receivers = BlackBoxCore.getBPackageManager().queryBroadcastReceivers(intent, 0, null, BActivityThread.getUserId());
+                            if (receivers != null && !receivers.isEmpty()) {
+                                Intent shadowBroadcast = new Intent(ProxyManifest.getProxyReceiver());
+                                shadowBroadcast.setPackage(BlackBoxCore.getHostPkg());
+                                ProxyBroadcastRecord.saveStub(shadowBroadcast, intent, BActivityThread.getUserId());
+                                intents[i] = shadowBroadcast;
+                            } else if (intent.getPackage() != null) {
+                                intent.setPackage(BlackBoxCore.getHostPkg());
+                            }
+                        }
+                        break;
                 }
             }
 
