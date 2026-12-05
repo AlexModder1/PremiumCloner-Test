@@ -31,7 +31,7 @@ public class ProxyService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        AppServiceDispatcher.get().onStartCommand(intent);
+        AppServiceDispatcher.get().onStartCommand(intent, flags);
         return START_NOT_STICKY;
     }
 

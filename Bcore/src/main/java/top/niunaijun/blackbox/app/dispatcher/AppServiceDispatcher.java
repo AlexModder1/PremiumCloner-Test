@@ -73,6 +73,13 @@ public class AppServiceDispatcher {
     }
 
     public void onStartCommand(Intent proxyIntent) {
+        onStartCommand(proxyIntent, 0);
+    }
+
+    public void onStartCommand(Intent proxyIntent, int flags) {
+        if (proxyIntent == null) {
+            return;
+        }
         ProxyServiceRecord stubRecord = ProxyServiceRecord.create(proxyIntent);
         if (stubRecord.mServiceIntent == null || stubRecord.mServiceInfo == null) {
             return;
@@ -86,6 +93,11 @@ public class AppServiceDispatcher {
 
         ServiceRecord record = findRecord(stubRecord.mServiceIntent);
         record.setStartId(stubRecord.mStartId);
+        try {
+            service.onStartCommand(stubRecord.mServiceIntent, flags, stubRecord.mStartId);
+        } catch (Throwable e) {
+            e.printStackTrace();
+        }
     }
 
     public void onDestroy() {
