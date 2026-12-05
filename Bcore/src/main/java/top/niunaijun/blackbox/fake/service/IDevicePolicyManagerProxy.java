@@ -84,4 +84,31 @@ public class IDevicePolicyManagerProxy extends BinderInvocationStub {
             return true;
         }
     }
+
+    private static Object invokeStringArrayOrEmpty(Object who, Method method, Object[] args) {
+        MethodParameterUtils.replaceFirstAppPkg(args);
+        MethodParameterUtils.replaceLastUserId(args);
+        try {
+            Object res = method.invoke(who, args);
+            return res != null ? res : new String[0];
+        } catch (Throwable t) {
+            return new String[0];
+        }
+    }
+
+    @ProxyMethod("getAccountTypesWithManagementDisabledAsUser")
+    public static class GetAccountTypesWithManagementDisabledAsUser extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeStringArrayOrEmpty(who, method, args);
+        }
+    }
+
+    @ProxyMethod("getAccountTypesWithManagementDisabled")
+    public static class GetAccountTypesWithManagementDisabled extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeStringArrayOrEmpty(who, method, args);
+        }
+    }
 }
