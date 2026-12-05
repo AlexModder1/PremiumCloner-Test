@@ -260,10 +260,16 @@ public class HCallbackStub implements IInjectHook, Handler.Callback {
                 clientRecordContext._set_intent(stubRecord.mTarget);
                 clientRecordContext._set_activityInfo(activityInfo);
                 clientRecordContext._set_packageInfo(BActivityThread.currentActivityThread().getPackageInfo());
+                try {
+                    top.niunaijun.blackbox.utils.Reflector.with(record).field("referrer").set(activityInfo.packageName);
+                } catch (Throwable ignored) {}
             } else {
                 LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
                 launchActivityItemContext._set_mIntent(stubRecord.mTarget);
                 launchActivityItemContext._set_mInfo(activityInfo);
+                try {
+                    top.niunaijun.blackbox.utils.Reflector.with(r).field("mReferrer").set(activityInfo.packageName);
+                } catch (Throwable ignored) {}
             }
             checkActivityClient();
         } else if (BuildCompat.isPie()) {

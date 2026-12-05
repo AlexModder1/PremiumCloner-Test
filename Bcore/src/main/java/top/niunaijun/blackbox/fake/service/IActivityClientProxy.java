@@ -103,7 +103,11 @@ public class IActivityClientProxy extends ClassInvocationStub {
     public static class GetCallingPackage extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return BlackBoxCore.getBActivityManager().getCallingPackage((IBinder) args[0], BActivityThread.getUserId());
+            String pkg = BlackBoxCore.getBActivityManager().getCallingPackage((IBinder) args[0], BActivityThread.getUserId());
+            if (pkg == null || BlackBoxCore.getHostPkg().equals(pkg)) {
+                return BActivityThread.getAppPackageName();
+            }
+            return pkg;
         }
     }
 
@@ -119,7 +123,19 @@ public class IActivityClientProxy extends ClassInvocationStub {
     public static class GetLaunchedFromPackage extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return BlackBoxCore.getBActivityManager().getCallingPackage((IBinder) args[0], BActivityThread.getUserId());
+            String pkg = BlackBoxCore.getBActivityManager().getCallingPackage((IBinder) args[0], BActivityThread.getUserId());
+            if (pkg == null || BlackBoxCore.getHostPkg().equals(pkg)) {
+                return BActivityThread.getAppPackageName();
+            }
+            return pkg;
+        }
+    }
+
+    @ProxyMethod("getLaunchedFromUid")
+    public static class GetLaunchedFromUid extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return BActivityThread.getCallingBUid();
         }
     }
 }

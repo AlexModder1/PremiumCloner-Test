@@ -515,8 +515,11 @@ public class ActivityStack {
             ActivityRecord activityRecordByToken = findActivityRecordByToken(userId, token);
             if (activityRecordByToken != null) {
                 ActivityRecord resultTo = findActivityRecordByToken(userId, activityRecordByToken.resultTo);
-                if (resultTo != null) {
+                if (resultTo != null && resultTo.info != null) {
                     return resultTo.info.packageName;
+                }
+                if (activityRecordByToken.info != null) {
+                    return activityRecordByToken.info.packageName;
                 }
             }
             return BlackBoxCore.getHostPkg();
