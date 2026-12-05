@@ -887,17 +887,24 @@ static bool shouldSkipLibrary(const char *name) {
     if (strstr(name, "[vdso]")) return true;
     if (strstr(name, "com.google.android.webview")) return true;
     if (strstr(name, "libwebviewchromium.so")) return true;
-    if (strstr(name, "com.google.android.gms")) return true;
     if (strstr(name, "com.premiumcloner")) return true;
     if (strstr(name, "com.google-")) return true;
     if (strstr(name, "/com.google/")) return true;
+    if (strstr(name, "/linker64") || strcmp(name, "linker64") == 0) return true;
+    // Allow-list SQLite and Java NIO/Posix runtime libs so SQLiteConnection and
+    // java.nio.file.Files (used by Play Store & GMS) get sandbox IO redirection.
+    if (strstr(name, "/libsqlite.so")
+            || strstr(name, "/libopenjdk.so")
+            || strstr(name, "/libjavacore.so")
+            || strstr(name, "/libandroid_runtime.so")) {
+        return false;
+    }
     if (strncmp(name, "/system/", 8) == 0) return true;
     if (strncmp(name, "/apex/", 6) == 0) return true;
     if (strncmp(name, "/vendor/", 8) == 0) return true;
     if (strncmp(name, "/product/", 9) == 0) return true;
     if (strncmp(name, "/system_ext/", 12) == 0) return true;
     if (strncmp(name, "/odm/", 5) == 0) return true;
-    if (strstr(name, "/linker64") || strcmp(name, "linker64") == 0) return true;
     return false;
 }
 
