@@ -236,6 +236,11 @@ void enableIO(JNIEnv *env, jclass clazz) {
     nativeHook(env);
 }
 
+void enableInlineLibcIO(JNIEnv *env, jclass clazz) {
+    ALOGD("set enableInlineLibcIO");
+    NativeIOHook::enableLibcInline();
+}
+
 void dumpRecentIoCalls(JNIEnv *env, jclass clazz) {
     NativeIOHook::dumpRecentCalls(-1);
 }
@@ -244,6 +249,7 @@ static JNINativeMethod gMethods[] = {
         {"hideXposed", "()V",                                   (void *) hideXposed},
         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
         {"enableIO",   "()V",                                   (void *) enableIO},
+        {"enableInlineLibcIO", "()V",                           (void *) enableInlineLibcIO},
         {"setWorkingDirectory", "(Ljava/lang/String;)Z",        (void *) setWorkingDirectory},
         {"init",       "(I)V",                                  (void *) init},
         {"dumpRecentIoCalls", "()V",                            (void *) dumpRecentIoCalls},

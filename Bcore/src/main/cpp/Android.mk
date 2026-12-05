@@ -41,6 +41,7 @@ LOCAL_ARM_MODE := arm
 # --- Include Paths ---
 LOCAL_C_INCLUDES += $(LOCAL_PATH)
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/Hook
+LOCAL_C_INCLUDES += $(LOCAL_PATH)/Hook/And64InlineHook
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/IO
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/JniHook
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/SandHook
@@ -54,6 +55,7 @@ LOCAL_C_INCLUDES += $(LOCAL_PATH)/libzip
 # --- Source Files ---
 RIYAZBBOX_SRC := $(wildcard $(LOCAL_PATH)/*.cpp)
 RIYAZBBOX_SRC += $(wildcard $(LOCAL_PATH)/Hook/*.cpp)
+RIYAZBBOX_SRC += $(LOCAL_PATH)/Hook/And64InlineHook/And64InlineHook.cpp
 RIYAZBBOX_SRC += $(wildcard $(LOCAL_PATH)/IO/*.cpp)
 RIYAZBBOX_SRC += $(wildcard $(LOCAL_PATH)/JniHook/*.cpp)
 RIYAZBBOX_SRC += $(wildcard $(LOCAL_PATH)/SandHook/*.cpp)

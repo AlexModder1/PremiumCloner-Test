@@ -34,6 +34,8 @@ public class RNative {
 
     public static native void init(int apiLevel);
     public static native void enableIO();
+
+    public static native void enableInlineLibcIO();
     public static native boolean setWorkingDirectory(String path);
     public static native void addIORule(String targetPath, String relocatePath);
     public static native void hideXposed();

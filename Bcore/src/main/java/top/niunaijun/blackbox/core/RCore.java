@@ -170,6 +170,9 @@ public class RCore {
         for (String s : blackRule) {
             get().addBlackRedirect(s);
         }
+        if (GmsCore.isGoogleAppOrService(packageName)) {
+            RNative.enableInlineLibcIO();
+        }
         RNative.enableIO();
     }
 

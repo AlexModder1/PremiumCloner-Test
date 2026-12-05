@@ -4,6 +4,7 @@
 class NativeIOHook {
 public:
     static void init();
+    static void enableLibcInline();
     static void refresh();
     static void dumpRecentCalls(int fd);
 };

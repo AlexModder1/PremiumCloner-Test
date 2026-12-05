@@ -3,6 +3,9 @@
 #include "../IO.h"
 #include "../Log.h"
 #include "../SandHook/xdl.h"
+#ifdef __aarch64__
+#include "And64InlineHook/And64InlineHook.hpp"
+#endif
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -1193,5 +1196,63 @@ void NativeIOHook::refresh() {
         dl_iterate_phdr(dlIterateCallback, nullptr);
     }
     CrashLogger::refresh();
+#endif
+}
+
+template <typename Fn>
+static void inlineHookLibcSym(void *libc, const char *name, Fn replacement, Fn &origOut) {
+#ifdef __aarch64__
+    void *sym = xdl_sym(libc, name, nullptr);
+    if (!sym) return;
+    void *orig = nullptr;
+    A64HookFunction(sym, (void *) replacement, &orig);
+    if (orig) {
+        origOut = reinterpret_cast<Fn>(orig);
+    }
+#else
+    (void) libc;
+    (void) name;
+    (void) replacement;
+    (void) origOut;
+#endif
+}
+
+void NativeIOHook::enableLibcInline() {
+#ifdef __aarch64__
+    init();
+    static bool g_libc_inline_done = false;
+    std::lock_guard<std::mutex> lock(g_hook_mutex);
+    if (g_libc_inline_done) return;
+    g_libc_inline_done = true;
+
+    void *libc = xdl_open("libc.so", XDL_DEFAULT);
+    if (!libc) {
+        ALOGE("NativeIOHook: enableLibcInline failed to open libc.so");
+        return;
+    }
+
+    inlineHookLibcSym(libc, "openat", new_openat, orig_openat);
+    inlineHookLibcSym(libc, "__openat_2", new_openat_2, orig_openat_2);
+    inlineHookLibcSym(libc, "faccessat", new_faccessat, orig_faccessat);
+    inlineHookLibcSym(libc, "mkdirat", new_mkdirat, orig_mkdirat);
+    inlineHookLibcSym(libc, "fstatat", new_fstatat, orig_fstatat);
+    inlineHookLibcSym(libc, "renameat", new_renameat, orig_renameat);
+    inlineHookLibcSym(libc, "unlinkat", new_unlinkat, orig_unlinkat);
+    inlineHookLibcSym(libc, "readlinkat", new_readlinkat, orig_readlinkat);
+    inlineHookLibcSym(libc, "opendir", new_opendir, orig_opendir);
+    inlineHookLibcSym(libc, "fopen", new_fopen, orig_fopen);
+    inlineHookLibcSym(libc, "chmod", new_chmod, orig_chmod);
+    inlineHookLibcSym(libc, "open", new_open, orig_open);
+    inlineHookLibcSym(libc, "access", new_access, orig_access);
+    inlineHookLibcSym(libc, "mkdir", new_mkdir, orig_mkdir);
+    inlineHookLibcSym(libc, "stat", new_stat, orig_stat);
+    inlineHookLibcSym(libc, "lstat", new_lstat, orig_lstat);
+    inlineHookLibcSym(libc, "rename", new_rename, orig_rename);
+    inlineHookLibcSym(libc, "unlink", new_unlink, orig_unlink);
+    inlineHookLibcSym(libc, "rmdir", new_rmdir, orig_rmdir);
+    inlineHookLibcSym(libc, "readlink", new_readlink, orig_readlink);
+
+    xdl_close(libc);
+    ALOGD("NativeIOHook: libc inline hooks enabled for Google/GMS process");
 #endif
 }
