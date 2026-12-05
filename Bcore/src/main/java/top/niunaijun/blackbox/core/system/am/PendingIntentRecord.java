@@ -1,5 +1,7 @@
 package top.niunaijun.blackbox.core.system.am;
 
+import android.content.Intent;
+
 import java.util.Objects;
 
 /**
@@ -8,6 +10,7 @@ import java.util.Objects;
 public class PendingIntentRecord {
     public int uid;
     public String packageName;
+    public Intent intent;
 
     @Override
     public boolean equals(Object o) {

@@ -237,11 +237,41 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
     public void getIntentSender(IBinder target, String packageName, int uid, int userId) {
         UserSpace userSpace = getOrCreateSpaceLocked(userId);
         synchronized (userSpace.mIntentSenderRecords) {
-            PendingIntentRecord record = new PendingIntentRecord();
+            PendingIntentRecord record = userSpace.mIntentSenderRecords.get(target);
+            if (record == null) {
+                record = new PendingIntentRecord();
+                userSpace.mIntentSenderRecords.put(target, record);
+            }
             record.uid = uid;
             record.packageName = packageName;
-            userSpace.mIntentSenderRecords.put(target, record);
         }
+    }
+
+    @Override
+    public void saveIntentSenderTarget(IBinder target, Intent intent, int userId) {
+        if (target == null || intent == null) return;
+        UserSpace userSpace = getOrCreateSpaceLocked(userId);
+        synchronized (userSpace.mIntentSenderRecords) {
+            PendingIntentRecord record = userSpace.mIntentSenderRecords.get(target);
+            if (record == null) {
+                record = new PendingIntentRecord();
+                userSpace.mIntentSenderRecords.put(target, record);
+            }
+            record.intent = intent;
+        }
+    }
+
+    @Override
+    public Intent getIntentSenderTarget(IBinder target, int userId) {
+        if (target == null) return null;
+        UserSpace userSpace = getOrCreateSpaceLocked(userId);
+        synchronized (userSpace.mIntentSenderRecords) {
+            PendingIntentRecord record = userSpace.mIntentSenderRecords.get(target);
+            if (record != null) {
+                return record.intent;
+            }
+        }
+        return null;
     }
 
     @Override

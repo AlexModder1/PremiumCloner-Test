@@ -435,11 +435,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             int type = (int) args[0];
             Intent[] intents = (Intent[]) args[getIntentsIndex(args)];
             MethodParameterUtils.replaceFirstAppPkg(args);
+            Intent originalTargetIntent = null;
 
             for (int i = 0; i < intents.length; i++) {
                 Intent intent = intents[i];
                 switch (type) {
                     case ActivityManagerCompat.INTENT_SENDER_ACTIVITY:
+                        if (originalTargetIntent == null && intent != null) {
+                            originalTargetIntent = new Intent(intent);
+                        }
                         Intent shadow = new Intent();
                         shadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyManifest.getProxyPendingActivity(BActivityThread.getAppPid())));
                         ProxyPendingRecord.saveStub(shadow, intent, BActivityThread.getUserId());
@@ -467,6 +471,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     packagesForUid = new String[]{BlackBoxCore.getHostPkg()};
                 }
                 BlackBoxCore.getBActivityManager().getIntentSender(invoke.asBinder(), packagesForUid[0], BActivityThread.getCallingBUid());
+                if (originalTargetIntent != null) {
+                    BlackBoxCore.getBActivityManager().saveIntentSenderTarget(invoke.asBinder(), originalTargetIntent);
+                }
             }
             return invoke;
         }

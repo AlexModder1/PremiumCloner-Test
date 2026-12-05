@@ -6,6 +6,7 @@ import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.IInterface;
 
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import java.io.File;
@@ -147,11 +148,48 @@ public class ActivityManagerCommonProxy {
         }
     }
 
+    private static Object startVirtualIntentSender(Object who, Method method, Object[] args) throws Throwable {
+        if (args != null && args.length >= 11 && args[1] instanceof IInterface) {
+            IBinder targetBinder = ((IInterface) args[1]).asBinder();
+            Intent savedIntent = BlackBoxCore.getBActivityManager().getIntentSenderTarget(targetBinder);
+            if (savedIntent != null) {
+                Intent targetIntent = new Intent(savedIntent);
+                Intent fillInIntent = args[3] instanceof Intent ? (Intent) args[3] : null;
+                if (fillInIntent != null) {
+                    targetIntent.fillIn(fillInIntent, 0);
+                }
+                String resolvedType = args[4] instanceof String ? (String) args[4] : null;
+                IBinder resultTo = args[5] instanceof IBinder ? (IBinder) args[5] : null;
+                String resultWho = args[6] instanceof String ? (String) args[6] : null;
+                int requestCode = args[7] instanceof Integer ? (int) args[7] : -1;
+                Bundle options = args[10] instanceof Bundle ? (Bundle) args[10] : null;
+
+                ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveActivity(
+                        targetIntent, FileUtils.FileMode.MODE_IWUSR, resolvedType, BActivityThread.getUserId());
+                if (resolveInfo != null) {
+                    targetIntent.setExtrasClassLoader(who.getClass().getClassLoader());
+                    targetIntent.setComponent(new ComponentName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name));
+                    return BlackBoxCore.getBActivityManager().startActivityAms(
+                            BActivityThread.getUserId(), targetIntent, resolvedType, resultTo, resultWho, requestCode, 0, options);
+                }
+            }
+        }
+        return method.invoke(who, args);
+    }
+
+    @ProxyMethod("startActivityIntentSender")
+    public static class StartActivityIntentSender extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return startVirtualIntentSender(who, method, args);
+        }
+    }
+
     @ProxyMethod("startIntentSenderForResult")
     public static class StartIntentSenderForResult extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return method.invoke(who, args);
+            return startVirtualIntentSender(who, method, args);
         }
     }
 
