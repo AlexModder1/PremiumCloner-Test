@@ -42,17 +42,18 @@ public class IJobServiceProxy extends BinderInvocationStub {
     
     private static abstract class BaseJobHandler extends MethodHook {
         protected Object processJobOperation(String operation, Object who, Method method, Object[] args) throws Throwable {
-            if (!validateJobArgs(args)) {
+            int jobIndex = findJobInfoIndex(args);
+            if (jobIndex == -1) {
                 Slog.w(TAG, operation + ": Invalid arguments, returning failure");
                 return RESULT_FAILURE;
             }
-            JobInfo jobInfo = (JobInfo) args[0];
+            JobInfo jobInfo = (JobInfo) args[jobIndex];
             String packageName = jobInfo.getService().getPackageName();
             Slog.d(TAG, operation + ": Processing JobInfo for package: " + packageName);
             try {
                 JobInfo proxyJobInfo = BlackBoxCore.getBJobManager().schedule(jobInfo);
                 if (proxyJobInfo != null) {
-                    args[0] = proxyJobInfo;
+                    args[jobIndex] = proxyJobInfo;
                     Slog.d(TAG, operation + ": Successfully created proxy JobInfo");
                     return method.invoke(who, args);
                 }
@@ -62,18 +63,18 @@ public class IJobServiceProxy extends BinderInvocationStub {
             return handleWithUIDSpoofing(operation, who, method, args, jobInfo);
         }
 
+        protected int findJobInfoIndex(Object[] args) {
+            if (args == null) return -1;
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof JobInfo && ((JobInfo) args[i]).getService() != null) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         protected boolean validateJobArgs(Object[] args) {
-            if (args == null || args.length == 0 || args[0] == null) {
-                return false;
-            }
-            
-            if (!(args[0] instanceof JobInfo)) {
-                Slog.w(TAG, "Argument is not JobInfo: " + args[0].getClass().getSimpleName());
-                return false;
-            }
-            
-            JobInfo jobInfo = (JobInfo) args[0];
-            return jobInfo.getService() != null;
+            return findJobInfoIndex(args) != -1;
         }
 
         protected Object handleWithUIDSpoofing(String operation, Object who, Method method, Object[] args, JobInfo jobInfo) throws Throwable {
@@ -133,14 +134,23 @@ public class IJobServiceProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             try {
-                if (args == null || args.length == 0 || !(args[0] instanceof Integer)) {
+                int jobIdIndex = -1;
+                if (args != null) {
+                    for (int i = 0; i < args.length; i++) {
+                        if (args[i] instanceof Integer) {
+                            jobIdIndex = i;
+                            break;
+                        }
+                    }
+                }
+                if (jobIdIndex == -1) {
                     Slog.w(TAG, "Cancel: Invalid arguments");
                     return method.invoke(who, args);
                 }
-                int jobId = (Integer) args[0];
+                int jobId = (Integer) args[jobIdIndex];
                 String processName = BActivityThread.getAppConfig().processName;
                 int cancelledJobId = BlackBoxCore.getBJobManager().cancel(processName, jobId);
-                args[0] = cancelledJobId;
+                args[jobIdIndex] = cancelledJobId;
                 return method.invoke(who, args);
             } catch (Exception e) {
                 Slog.e(TAG, "Cancel: Error canceling job", e);

@@ -339,7 +339,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         AppConfig appConfig = BActivityManager.get().initProcess(
                 resolveInfo.serviceInfo.packageName,
-                resolveInfo.serviceInfo.name,
+                resolveInfo.serviceInfo.processName,
                 userId);
         if (appConfig == null) {
             Log.e(TAG, "failed to initProcess for bindService: " + intent);
