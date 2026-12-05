@@ -19,6 +19,7 @@ public class ProxyBroadcastReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         intent.setExtrasClassLoader(context.getClassLoader());
         ProxyBroadcastRecord record = ProxyBroadcastRecord.create(intent);
+        top.niunaijun.blackbox.utils.Slog.d(TAG, "onReceive: target=" + record.mIntent + ", userId=" + record.mUserId);
         if (record.mIntent == null) {
             return;
         }

@@ -250,6 +250,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             Intent intent = (Intent) args[1];
             String resolvedType = (String) args[2];
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, BActivityThread.getUserId());
+            Slog.d(TAG, "StartService: intent=" + intent + ", resolveInfo=" + resolveInfo);
             if (resolveInfo == null) {
                 return method.invoke(who, args);
             }

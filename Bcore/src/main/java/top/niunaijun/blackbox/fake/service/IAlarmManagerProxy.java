@@ -53,6 +53,7 @@ public class IAlarmManagerProxy extends BinderInvocationStub {
                 }
             }
             try {
+                Slog.d(TAG, "set: pkg=" + (args != null && args.length > 0 ? args[0] : null) + ", trigger=" + (args != null && args.length > 2 ? args[2] : null));
                 return method.invoke(who, args);
             } catch (Throwable t) {
                 Slog.w(TAG, "set failed", t);

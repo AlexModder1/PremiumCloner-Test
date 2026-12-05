@@ -192,6 +192,7 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
     @Override
     public void scheduleBroadcastReceiver(Intent intent, PendingResultData pendingResultData, int userId) throws RemoteException {
         List<ResolveInfo> resolves = BPackageManagerService.get().queryBroadcastReceivers(intent, GET_META_DATA, null, userId);
+        Slog.d(TAG, "scheduleBroadcastReceiver: intent=" + intent + ", resolves=" + resolves.size());
 
         if (resolves.isEmpty()) {
             pendingResultData.build().finish();
