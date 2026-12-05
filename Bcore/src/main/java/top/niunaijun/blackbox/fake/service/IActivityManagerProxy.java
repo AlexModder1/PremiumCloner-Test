@@ -443,6 +443,8 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Slog.d(TAG, "GetIntentSender ENTER: " + method.getName() + ", argsLen=" + (args == null ? -1 : args.length));
+            try {
             int type = (int) args[0];
             Intent[] intents = (Intent[]) args[getIntentsIndex(args)];
             MethodParameterUtils.replaceFirstAppPkg(args);
@@ -488,6 +490,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 }
             }
             return invoke;
+            } catch (Throwable t) {
+                Slog.e(TAG, "GetIntentSender ERROR in " + method.getName(), t);
+                throw t;
+            }
         }
 
         private int getIntentsIndex(Object[] args) {
@@ -519,19 +525,6 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             IInterface invoke = (IInterface) args[0];
             return BlackBoxCore.getBActivityManager().getUidForIntentSender(invoke.asBinder());
-        }
-    }
-
-    @ProxyMethod("getIntentSenderWithSourceToken")
-    public static class GetIntentSenderWithSourceToken extends GetIntentSender {
-    }
-
-    @ProxyMethod("getIntentSenderWithFeature")
-    public static class GetIntentSenderWithFeature extends GetIntentSender {
-        @Override
-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            MethodParameterUtils.replaceFirstAppPkg(args);
-            return method.invoke(who, args);
         }
     }
 
