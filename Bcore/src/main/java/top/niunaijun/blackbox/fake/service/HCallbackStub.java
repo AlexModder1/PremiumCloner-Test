@@ -244,6 +244,13 @@ public class HCallbackStub implements IInjectHook, Handler.Callback {
         int taskId = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).getTaskForActivity(token, false);
         BlackBoxCore.getBActivityManager().onActivityCreated(taskId, token, stubRecord.mActivityRecord);
 
+        if (stubRecord.mTarget != null && activityInfo.name != null && activityInfo.packageName != null) {
+            ComponentName targetComp = stubRecord.mTarget.getComponent();
+            if (targetComp == null || !activityInfo.name.equals(targetComp.getClassName())) {
+                stubRecord.mTarget.setComponent(new ComponentName(activityInfo.packageName, activityInfo.name));
+            }
+        }
+
         if (BuildCompat.isS()) {
             Object record = BRActivityThread.get(BlackBoxCore.mainThread()).getLaunchingActivity(token);
             if (record != null) {
