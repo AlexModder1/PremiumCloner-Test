@@ -94,9 +94,10 @@ public class AppServiceDispatcher {
         ServiceRecord record = findRecord(stubRecord.mServiceIntent);
         record.setStartId(stubRecord.mStartId);
         try {
+            top.niunaijun.blackbox.utils.Slog.d("AppServiceDispatcher", "onStartCommand: " + stubRecord.mServiceIntent + ", startId=" + stubRecord.mStartId);
             service.onStartCommand(stubRecord.mServiceIntent, flags, stubRecord.mStartId);
         } catch (Throwable e) {
-            e.printStackTrace();
+            top.niunaijun.blackbox.utils.Slog.e("AppServiceDispatcher", "onStartCommand error", e);
         }
     }
 

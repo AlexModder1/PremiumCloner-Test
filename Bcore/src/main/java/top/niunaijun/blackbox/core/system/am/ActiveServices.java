@@ -65,7 +65,7 @@ public class ActiveServices {
                 try {
                     BlackBoxCore.getContext().startService(stubServiceIntent);
                 } catch (Throwable e) {
-                    e.printStackTrace();
+                    top.niunaijun.blackbox.utils.Slog.e(TAG, "startService failed: " + stubServiceIntent, e);
                 }
             }
         }).start();
