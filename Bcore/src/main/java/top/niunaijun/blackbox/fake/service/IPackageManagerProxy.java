@@ -166,7 +166,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             // ask the real device PackageManager. Diagnostic only; this broadens
             // package visibility and is not a production-safe default.
             try {
-                return method.invoke(who, args);
+                PackageInfo hostInfo = (PackageInfo) method.invoke(who, args);
+                if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
+                    Slog.d(TAG, "GetPackageInfo(HOST) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
+                            + ", info=" + (hostInfo != null)
+                            + ", sigs=" + (hostInfo != null && hostInfo.signatures != null ? hostInfo.signatures.length : -1));
+                }
+                return hostInfo;
             } catch (Throwable ignored) {
                 return null;
             }
@@ -304,7 +310,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 			}
             // TEST B: expose real-device ApplicationInfo for diagnostic checks.
             try {
-                return method.invoke(who, args);
+                PackageInfo hostInfo = (PackageInfo) method.invoke(who, args);
+                if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
+                    Slog.d(TAG, "GetPackageInfo(HOST) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
+                            + ", info=" + (hostInfo != null)
+                            + ", sigs=" + (hostInfo != null && hostInfo.signatures != null ? hostInfo.signatures.length : -1));
+                }
+                return hostInfo;
             } catch (Throwable ignored) {
                 return null;
             }
@@ -429,6 +441,47 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String[] packagesForUid = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
             Slog.d(TAG, args[0] + " , " + BActivityThread.getAppProcessName() + " GetPackagesForUid: " + Arrays.toString(packagesForUid));
             return packagesForUid;
+        }
+    }
+
+    @ProxyMethod("getNameForUid")
+    public static class GetNameForUid extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            int uid = MethodParameterUtils.toInt(args[0]);
+            if (uid == BlackBoxCore.getHostUid()) {
+                String currentPkg = BActivityThread.getAppPackageName();
+                if (currentPkg != null) {
+                    return currentPkg;
+                }
+            }
+            String[] pkgs = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
+            if (pkgs != null && pkgs.length > 0) {
+                return pkgs[0];
+            }
+            return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("getNamesForUids")
+    public static class GetNamesForUids extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            int[] uids = (int[]) args[0];
+            if (uids == null) {
+                return null;
+            }
+            String[] names = new String[uids.length];
+            for (int i = 0; i < uids.length; i++) {
+                int uid = uids[i];
+                if (uid == BlackBoxCore.getHostUid()) {
+                    names[i] = BActivityThread.getAppPackageName();
+                } else {
+                    String[] pkgs = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
+                    names[i] = (pkgs != null && pkgs.length > 0) ? pkgs[0] : null;
+                }
+            }
+            return names;
         }
     }
 
