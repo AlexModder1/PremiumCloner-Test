@@ -201,13 +201,10 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     @Override
     public AuthenticatorDescription[] getAuthenticatorTypes(int userId) throws RemoteException {
-        // Only allow the system process to read accounts of other users
-        BUserAccounts userAccounts = getUserAccounts(userId);
         List<AuthenticatorDescription> authenticatorDescriptions = new ArrayList<>();
-        synchronized (userAccounts.lock) {
-            for (BAccount account : userAccounts.accounts) {
-                AuthenticatorInfo authenticatorInfo = mAuthenticatorCache.authenticators.get(account.account.type);
-                if (authenticatorInfo != null) {
+        synchronized (mAuthenticatorCache.authenticators) {
+            for (AuthenticatorInfo authenticatorInfo : mAuthenticatorCache.authenticators.values()) {
+                if (authenticatorInfo != null && authenticatorInfo.desc != null) {
                     authenticatorDescriptions.add(authenticatorInfo.desc);
                 }
             }
