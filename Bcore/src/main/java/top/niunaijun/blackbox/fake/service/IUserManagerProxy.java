@@ -35,6 +35,35 @@ public class IUserManagerProxy extends BinderInvocationStub {
         return false;
     }
 
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        try {
+            return super.invoke(proxy, method, args);
+        } catch (Throwable t) {
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null
+                    ? t.getCause()
+                    : t;
+            if (cause instanceof SecurityException) {
+                android.util.Log.w("IUserManagerProxy", "Returning fallback for " + method.getName() + ": " + cause.getMessage());
+                if ("isUserOfType".equals(method.getName()) && args != null && args.length > 0 && args[0] instanceof String) {
+                    return "android.os.usertype.full.SYSTEM".equals(args[0]);
+                }
+                Class<?> returnType = method.getReturnType();
+                if (returnType == boolean.class || returnType == Boolean.class) {
+                    return false;
+                }
+                if (returnType == int.class || returnType == Integer.class) {
+                    return 0;
+                }
+                if (returnType == long.class || returnType == Long.class) {
+                    return 0L;
+                }
+                return null;
+            }
+            throw cause;
+        }
+    }
+
     @ProxyMethod("getApplicationRestrictions")
     public static class GetApplicationRestrictions extends MethodHook {
         @Override
