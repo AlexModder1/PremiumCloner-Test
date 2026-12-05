@@ -66,7 +66,7 @@ public class ContextCompat {
 			BRContentResolver.get(context.getContentResolver())._set_mPackageName(BlackBoxCore.getHostPkg());
 
 			if (BuildCompat.isS()) {
-				fixAttributionSourceState(BRContextImpl.get(context).getAttributionSource(), BActivityThread.getBUid());
+				fixAttributionSourceState(BRContextImpl.get(context).getAttributionSource(), BlackBoxCore.getHostUid());
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
