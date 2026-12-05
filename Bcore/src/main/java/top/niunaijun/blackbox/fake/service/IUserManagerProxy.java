@@ -69,6 +69,46 @@ public class IUserManagerProxy extends BinderInvocationStub {
         }
     }
 
+    private static Object invokeOrDefault(Object who, Method method, Object[] args, Object fallback) {
+        try {
+            return method.invoke(who, args);
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    @ProxyMethod("isMainUser")
+    public static class IsMainUser extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeOrDefault(who, method, args, true);
+        }
+    }
+
+    @ProxyMethod("getMainUserId")
+    public static class GetMainUserId extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeOrDefault(who, method, args, 0);
+        }
+    }
+
+    @ProxyMethod("isProfile")
+    public static class IsProfile extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeOrDefault(who, method, args, false);
+        }
+    }
+
+    @ProxyMethod("isManagedProfile")
+    public static class IsManagedProfile extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            return invokeOrDefault(who, method, args, false);
+        }
+    }
+
     @ProxyMethod("getUsers")
     public static class getUsers extends MethodHook {
         @Override
