@@ -221,9 +221,11 @@ public class HCallbackStub implements IInjectHook, Handler.Callback {
     if (activityInfo != null) {
         if (BActivityThread.getAppConfig() == null) {
             BlackBoxCore.getBActivityManager().restartProcess(activityInfo.packageName, activityInfo.processName, stubRecord.mUserId);
-            Intent launchIntentForPackage = BlackBoxCore.getBPackageManager().getLaunchIntentForPackage(activityInfo.packageName, stubRecord.mUserId);
+            Intent targetIntent = stubRecord.mTarget != null
+                    ? stubRecord.mTarget
+                    : BlackBoxCore.getBPackageManager().getLaunchIntentForPackage(activityInfo.packageName, stubRecord.mUserId);
             intent.setExtrasClassLoader(this.getClass().getClassLoader());
-            ProxyActivityRecord.saveStub(intent, launchIntentForPackage, stubRecord.mActivityInfo, stubRecord.mActivityRecord, stubRecord.mUserId);
+            ProxyActivityRecord.saveStub(intent, targetIntent, stubRecord.mActivityInfo, stubRecord.mActivityRecord, stubRecord.mUserId);
             if (BuildCompat.isPie()) {
                 LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
                 launchActivityItemContext._set_mIntent(intent);
