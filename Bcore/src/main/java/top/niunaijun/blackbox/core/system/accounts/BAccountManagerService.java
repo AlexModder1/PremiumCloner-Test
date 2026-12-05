@@ -1789,16 +1789,23 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             ComponentName componentName = new ComponentName(authenticatorInfo.serviceInfo.packageName, authenticatorInfo.serviceInfo.name);
             intent.setComponent(componentName);
             // call userId
-            intent.putExtra("_G_|_UserId", mAccounts.userId);
+            intent.putExtra("_B_|_UserId", mAccounts.userId);
 
             if (Log.isLoggable(TAG, Log.VERBOSE)) {
                 Log.v(TAG, "performing bindService to " + componentName);
             }
             int flags = Context.BIND_AUTO_CREATE;
-//            if (mAuthenticatorCache.getBindInstantServiceAllowed(mAccounts.userId)) {
-//                flags |= Context.BIND_ALLOW_INSTANT;
-//            }
-            if (!mContext.bindService(intent, this, flags)) {
+            Intent bindTarget = intent;
+            try {
+                Intent proxyIntent = top.niunaijun.blackbox.core.system.am.BActivityManagerService
+                        .get().bindService(intent, null, null, mAccounts.userId);
+                if (proxyIntent != null) {
+                    bindTarget = proxyIntent;
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "Failed to resolve virtual authenticator proxyIntent: " + t.getMessage());
+            }
+            if (!mContext.bindService(bindTarget, this, flags)) {
                 if (Log.isLoggable(TAG, Log.VERBOSE)) {
                     Log.v(TAG, "bindService to " + componentName + " failed");
                 }
