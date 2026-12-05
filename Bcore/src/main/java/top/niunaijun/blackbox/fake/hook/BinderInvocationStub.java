@@ -80,10 +80,12 @@ public abstract class BinderInvocationStub extends ClassInvocationStub implement
     }
 
     @Nullable
-    @Override
     public IBinder getExtension() throws RemoteException {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && mBaseBinder != null) {
-            return mBaseBinder.getExtension();
+            try {
+                return (IBinder) IBinder.class.getMethod("getExtension").invoke(mBaseBinder);
+            } catch (Throwable ignored) {
+            }
         }
         return null;
     }
