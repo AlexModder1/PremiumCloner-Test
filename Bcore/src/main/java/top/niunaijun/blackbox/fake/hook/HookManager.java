@@ -42,7 +42,7 @@ public class HookManager {
             addInjector(new HCallbackStub());
             addInjector(new IWifiManagerProxy());
             addInjector(new IWifiScannerProxy());
-           // addInjector(new ISubProxy());
+            addInjector(new ISubProxy());
             addInjector(new IAppOpsManagerProxy());
             addInjector(new INotificationManagerProxy());
             addInjector(new IAlarmManagerProxy());
