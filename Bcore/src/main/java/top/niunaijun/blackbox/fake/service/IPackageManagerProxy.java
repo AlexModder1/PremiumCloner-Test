@@ -155,9 +155,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BActivityThread.getUserId());
             if (packageInfo != null) {
 				if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
+					int apkSigners = (packageInfo.signingInfo != null && android.os.Build.VERSION.SDK_INT >= 28 && packageInfo.signingInfo.getApkContentsSigners() != null)
+							? packageInfo.signingInfo.getApkContentsSigners().length : -1;
 					Slog.d(TAG, "GetPackageInfo(B) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
 							+ ", sigs=" + (packageInfo.signatures != null ? packageInfo.signatures.length : -1)
-							+ ", signingInfo=" + (packageInfo.signingInfo != null));
+							+ ", signingInfo=" + (packageInfo.signingInfo != null)
+							+ ", apkSigners=" + apkSigners);
 				}
                 return packageInfo;
             }

@@ -202,24 +202,26 @@ public class PackageManagerCompat {
         }
         if (BuildCompat.isPie()) {
             if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0) {
-                if (base != null && base.signingInfo != null) {
+                if (base != null && base.signingInfo != null && base.signingInfo.getApkContentsSigners() != null) {
                     pi.signingInfo = base.signingInfo;
                 } else {
                     android.content.pm.Signature[] sigs = (p.mSigningDetails != null && p.mSigningDetails.signatures != null)
                             ? p.mSigningDetails.signatures
                             : p.mSignatures;
-                    try {
-                        PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
-                        BRPackageParserSigningDetails.get(signingDetails)._set_signatures(sigs);
-                        pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
-                    } catch (Throwable ignored) {
-                    }
-                    if (pi.signingInfo == null && sigs != null) {
+                    if (sigs != null) {
                         try {
                             Class<?> sdClass = Class.forName("android.content.pm.SigningDetails");
                             Object sd = sdClass.getConstructor(android.content.pm.Signature[].class, int.class)
                                     .newInstance(sigs, 3);
                             pi.signingInfo = android.content.pm.SigningInfo.class.getConstructor(sdClass).newInstance(sd);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    if (pi.signingInfo == null) {
+                        try {
+                            PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
+                            BRPackageParserSigningDetails.get(signingDetails)._set_signatures(sigs);
+                            pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
                         } catch (Throwable ignored) {
                         }
                     }
