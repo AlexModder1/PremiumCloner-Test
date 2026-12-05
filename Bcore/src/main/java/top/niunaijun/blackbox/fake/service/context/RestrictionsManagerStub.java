@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.fake.service.context;
 
 import android.content.Context;
+import android.os.Bundle;
 import black.android.content.BRIRestrictionsManagerStub;
 import black.android.os.BRServiceManager;
 import top.niunaijun.blackbox.BlackBoxCore;
@@ -37,7 +38,11 @@ public class RestrictionsManagerStub extends BinderInvocationStub {
             if (args != null && args.length > 0 && args[0] instanceof String) {
                 args[0] = BlackBoxCore.getHostPkg();
             }
-            return method.invoke(who, args);
+            try {
+                return method.invoke(who, args);
+            } catch (Throwable t) {
+                return new Bundle();
+            }
         }
     }
 }

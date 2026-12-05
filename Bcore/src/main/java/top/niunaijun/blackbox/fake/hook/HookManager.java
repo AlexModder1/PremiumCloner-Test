@@ -69,6 +69,7 @@ public class HookManager {
             addInjector(new INetworkManagementServiceProxy());
             addInjector(new IPowerManagerProxy());
             addInjector(new IVibratorServiceProxy());
+            addInjector(new RestrictionsManagerStub());
             addInjector(AppInstrumentation.get());
             
             if (BuildCompat.isVivo()) {
