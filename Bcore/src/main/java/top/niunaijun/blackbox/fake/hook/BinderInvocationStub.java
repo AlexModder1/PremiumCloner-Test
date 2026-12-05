@@ -79,6 +79,15 @@ public abstract class BinderInvocationStub extends ClassInvocationStub implement
         return mBaseBinder.unlinkToDeath(recipient, flags);
     }
 
+    @Nullable
+    @Override
+    public IBinder getExtension() throws RemoteException {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && mBaseBinder != null) {
+            return mBaseBinder.getExtension();
+        }
+        return null;
+    }
+
 
     protected void replaceSystemService(String name) {
         Map<String, IBinder> services = BRServiceManager.get().sCache();
