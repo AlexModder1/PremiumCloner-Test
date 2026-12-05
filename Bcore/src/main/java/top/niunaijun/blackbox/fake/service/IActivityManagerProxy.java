@@ -471,6 +471,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     packagesForUid = new String[]{BlackBoxCore.getHostPkg()};
                 }
                 BlackBoxCore.getBActivityManager().getIntentSender(invoke.asBinder(), packagesForUid[0], BActivityThread.getCallingBUid());
+                Slog.d(TAG, "GetIntentSender(" + method.getName() + "): type=" + type + ", orig=" + originalTargetIntent + ", binder=" + invoke.asBinder());
                 if (originalTargetIntent != null) {
                     BlackBoxCore.getBActivityManager().saveIntentSenderTarget(invoke.asBinder(), originalTargetIntent);
                 }

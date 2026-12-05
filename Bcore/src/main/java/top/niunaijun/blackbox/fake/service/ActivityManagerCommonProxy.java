@@ -149,9 +149,11 @@ public class ActivityManagerCommonProxy {
     }
 
     private static Object startVirtualIntentSender(Object who, Method method, Object[] args) throws Throwable {
+        Slog.d(TAG, "startVirtualIntentSender: " + method.getName() + ", argsLen=" + (args == null ? -1 : args.length));
         if (args != null && args.length >= 11 && args[1] instanceof IInterface) {
             IBinder targetBinder = ((IInterface) args[1]).asBinder();
             Intent savedIntent = BlackBoxCore.getBActivityManager().getIntentSenderTarget(targetBinder);
+            Slog.d(TAG, "startVirtualIntentSender: binder=" + targetBinder + ", savedIntent=" + savedIntent);
             if (savedIntent != null) {
                 Intent targetIntent = new Intent(savedIntent);
                 Intent fillInIntent = args[3] instanceof Intent ? (Intent) args[3] : null;
@@ -166,6 +168,12 @@ public class ActivityManagerCommonProxy {
 
                 ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveActivity(
                         targetIntent, FileUtils.FileMode.MODE_IWUSR, resolvedType, BActivityThread.getUserId());
+                if (resolveInfo == null && targetIntent.getPackage() == null && targetIntent.getComponent() == null) {
+                    targetIntent.setPackage(BActivityThread.getAppPackageName());
+                    resolveInfo = BlackBoxCore.getBPackageManager().resolveActivity(
+                            targetIntent, FileUtils.FileMode.MODE_IWUSR, resolvedType, BActivityThread.getUserId());
+                }
+                Slog.d(TAG, "startVirtualIntentSender: resolveInfo=" + resolveInfo);
                 if (resolveInfo != null) {
                     targetIntent.setExtrasClassLoader(who.getClass().getClassLoader());
                     targetIntent.setComponent(new ComponentName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name));
