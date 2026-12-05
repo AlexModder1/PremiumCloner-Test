@@ -178,15 +178,21 @@ public class BProcessManagerService implements ISystemService {
 
     public void restartAppProcess(String packageName, String processName, int userId) {
         synchronized (mProcessLock) {
-            int callingUid = Binder.getCallingUid();
             int callingPid = Binder.getCallingPid();
-            ProcessRecord app;
-            synchronized (mProcessLock) {
-                app = findProcessByPid(callingPid);
-            }
+            ProcessRecord app = findProcessByPid(callingPid);
             if (app == null) {
                 String stubProcessName = getProcessName(BlackBoxCore.getContext(), callingPid);
                 int bpid = parseBPid(stubProcessName);
+                if (bpid >= 0) {
+                    synchronized (mPidsSelfLocked) {
+                        for (ProcessRecord record : mPidsSelfLocked) {
+                            if (record.bpid == bpid) {
+                                Slog.w(TAG, "Skip restartAppProcess for " + processName + ": bPid " + bpid + " already owned by " + record.processName);
+                                return;
+                            }
+                        }
+                    }
+                }
                 startProcessLocked(packageName, processName, userId, bpid, callingPid);
             }
         }

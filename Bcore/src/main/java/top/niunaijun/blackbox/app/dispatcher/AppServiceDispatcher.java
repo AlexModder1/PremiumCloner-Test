@@ -229,6 +229,14 @@ public class AppServiceDispatcher {
         Intent intent = proxyServiceRecord.mServiceIntent;
         ServiceInfo serviceInfo = proxyServiceRecord.mServiceInfo;
         IBinder token = proxyServiceRecord.mToken;
+        if (serviceInfo == null) {
+            return null;
+        }
+        String currentPkg = BActivityThread.getAppPackageName();
+        if (currentPkg != null && !currentPkg.equals(serviceInfo.packageName)) {
+            Log.w(TAG, "Ignoring service " + serviceInfo.name + " for " + serviceInfo.packageName + " in process " + currentPkg);
+            return null;
+        }
 
         ServiceRecord record = findRecord(intent);
         if (record != null && record.getService() != null) {
