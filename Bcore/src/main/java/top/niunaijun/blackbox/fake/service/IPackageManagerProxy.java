@@ -397,8 +397,22 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int uid = MethodParameterUtils.toInt(args[0]);
             if (uid == BlackBoxCore.getHostUid()) {
-                args[0] = BActivityThread.getBUid();
-                uid = MethodParameterUtils.toInt(args[0]);
+                java.util.LinkedHashSet<String> pkgs = new java.util.LinkedHashSet<>();
+                String currentPkg = BActivityThread.getAppPackageName();
+                if (currentPkg != null) {
+                    pkgs.add(currentPkg);
+                }
+                List<PackageInfo> installed = BlackBoxCore.getBPackageManager().getInstalledPackages(0, BActivityThread.getUserId());
+                if (installed != null) {
+                    for (PackageInfo pi : installed) {
+                        if (pi != null && pi.packageName != null) {
+                            pkgs.add(pi.packageName);
+                        }
+                    }
+                }
+                String[] result = pkgs.toArray(new String[0]);
+                Slog.d(TAG, uid + " , " + BActivityThread.getAppProcessName() + " GetPackagesForUid(host): " + Arrays.toString(result));
+                return result;
             }
             String[] packagesForUid = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
             Slog.d(TAG, args[0] + " , " + BActivityThread.getAppProcessName() + " GetPackagesForUid: " + Arrays.toString(packagesForUid));
