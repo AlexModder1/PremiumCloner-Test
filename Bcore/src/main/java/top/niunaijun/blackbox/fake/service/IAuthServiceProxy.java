@@ -1,7 +1,10 @@
 package top.niunaijun.blackbox.fake.service;
 
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
@@ -44,6 +47,44 @@ public class IAuthServiceProxy extends BinderInvocationStub {
         return false;
     }
 
+    private static void sanitizePromptInfo(Object[] args) {
+        if (args == null) return;
+        for (Object arg : args) {
+            if (arg != null && "android.hardware.biometrics.PromptInfo".equals(arg.getClass().getName())) {
+                clearField(arg, "mLogoRes", 0);
+                clearField(arg, "mLogoBitmap", null);
+                clearField(arg, "mLogoDescription", null);
+                clearField(arg, "mContentView", null);
+                clearField(arg, "mShowEmergencyCallButton", false);
+                clearField(arg, "mRealCallerForConfirmDeviceCredentialActivity", null);
+            }
+        }
+    }
+
+    private static void clearField(Object target, String name, Object value) {
+        try {
+            Field f = target.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (Throwable ignored) {}
+    }
+
+    private static void notifyReceiverError(Object[] args) {
+        if (args == null) return;
+        for (Object arg : args) {
+            if (arg != null && arg.getClass().getName().contains("IBiometricServiceReceiver")) {
+                final Object receiver = arg;
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    try {
+                        Method onError = receiver.getClass().getMethod("onError", int.class, int.class, int.class);
+                        onError.invoke(receiver, 0, 11 /* BIOMETRIC_ERROR_NO_BIOMETRICS */, 0);
+                    } catch (Throwable ignored) {}
+                });
+                return;
+            }
+        }
+    }
+
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         String name = method.getName();
@@ -51,12 +92,18 @@ public class IAuthServiceProxy extends BinderInvocationStub {
             return super.invoke(proxy, method, args);
         }
         MethodParameterUtils.replaceFirstAppPkg(args);
+        if (name.startsWith("authenticate")) {
+            sanitizePromptInfo(args);
+        }
         try {
             return super.invoke(proxy, method, args);
         } catch (Throwable t) {
             Throwable cause = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
             if (cause instanceof SecurityException) {
                 Slog.w(TAG, "Swallowing SecurityException in " + name + ": " + cause.getMessage());
+                if (name.startsWith("authenticate")) {
+                    notifyReceiverError(args);
+                }
                 Class<?> ret = method.getReturnType();
                 if (ret == long.class || ret == Long.class) {
                     return -1L;
