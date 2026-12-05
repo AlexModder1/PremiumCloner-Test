@@ -70,6 +70,7 @@ public class HookManager {
             addInjector(new IPowerManagerProxy());
             addInjector(new IVibratorServiceProxy());
             addInjector(new RestrictionsManagerStub());
+            addInjector(new IAuthServiceProxy());
             addInjector(AppInstrumentation.get());
             
             if (BuildCompat.isVivo()) {

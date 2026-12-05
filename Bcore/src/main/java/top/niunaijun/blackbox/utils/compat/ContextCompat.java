@@ -29,12 +29,23 @@ public class ContextCompat {
 	}
 
 	public static void fixAttributionSourceState(Object obj, int uid, int depth) {
-		if (depth >= 10) return;
-		if (obj != null && BRAttributionSource.get(obj)._check_mAttributionSourceState() != null) {
-			Object mAttributionSourceState = BRAttributionSource.get(obj).mAttributionSourceState();
+		if (obj == null || depth >= 10) return;
+		Object mAttributionSourceState = BRAttributionSource.get(obj)._check_mAttributionSourceState() != null
+				? BRAttributionSource.get(obj).mAttributionSourceState()
+				: null;
+		if (mAttributionSourceState == null) {
+			try {
+				mAttributionSourceState = top.niunaijun.blackbox.utils.Reflector.with(obj).field("mAttributionSourceState").get();
+			} catch (Throwable ignored) {}
+		}
+		if (mAttributionSourceState != null) {
 			AttributionSourceStateContext attributionSourceStateContext = BRAttributionSourceState.get(mAttributionSourceState);
 			attributionSourceStateContext._set_packageName(BlackBoxCore.getHostPkg());
 			attributionSourceStateContext._set_uid(uid);
+			try {
+				top.niunaijun.blackbox.utils.Reflector.with(mAttributionSourceState).field("uid").set(uid);
+				top.niunaijun.blackbox.utils.Reflector.with(mAttributionSourceState).field("packageName").set(BlackBoxCore.getHostPkg());
+			} catch (Throwable ignored) {}
 			fixAttributionSourceState(BRAttributionSource.get(obj).getNext(), uid, depth + 1);
 		}
 	}

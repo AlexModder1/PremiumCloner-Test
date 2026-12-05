@@ -23,6 +23,10 @@
     <!-- Needed for installing APKs / BlackBoxCore import flows -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Biometric permissions for Google Sign-In / Passkey / GMS AuthService -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+
     <application
         android:name=".PremiumClonerApp"
         android:extractNativeLibs="true"

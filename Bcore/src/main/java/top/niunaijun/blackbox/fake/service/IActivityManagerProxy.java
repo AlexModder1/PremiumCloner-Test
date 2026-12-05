@@ -219,8 +219,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 			} catch (Throwable ignored) { }
 
 			try {
-				Reflector.with(content).field("provider").set(new ContentProviderStub().wrapper(BRContentProviderNative.get().asInterface(providerBinder),BActivityThread.getAppPackageName()));
-			} catch (Throwable ignored) { }
+				IInterface wrapped = new ContentProviderStub().wrapper(BRContentProviderNative.get().asInterface(providerBinder), BActivityThread.getAppPackageName());
+				if (BuildCompat.isOreo()) {
+					black.android.content.BRContentProviderHolderOreo.get(content)._set_provider(wrapped);
+				} else {
+					Reflector.with(content).field("provider").set(wrapped);
+				}
+			} catch (Throwable t) {
+				Slog.w(TAG, "GetContentProvider set provider failed", t);
+			}
 			return content;
 		}
 
