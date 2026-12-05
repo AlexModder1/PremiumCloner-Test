@@ -143,10 +143,22 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[1]);
             if (isFacebookNativeArg(args)) { return null; }
 			if (GmsCore.isGoogleAppOrService(packageName)) {
-				return method.invoke(who, args);
+				PackageInfo gmsInfo = (PackageInfo) method.invoke(who, args);
+				if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
+					Slog.d(TAG, "GetPackageInfo(GMS) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
+							+ ", info=" + (gmsInfo != null)
+							+ ", sigs=" + (gmsInfo != null && gmsInfo.signatures != null ? gmsInfo.signatures.length : -1)
+							+ ", signingInfo=" + (gmsInfo != null && gmsInfo.signingInfo != null));
+				}
+				return gmsInfo;
 			}
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BActivityThread.getUserId());
             if (packageInfo != null) {
+				if ((flags & (PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES)) != 0) {
+					Slog.d(TAG, "GetPackageInfo(B) pkg=" + packageName + ", flags=0x" + Integer.toHexString(flags)
+							+ ", sigs=" + (packageInfo.signatures != null ? packageInfo.signatures.length : -1)
+							+ ", signingInfo=" + (packageInfo.signingInfo != null));
+				}
                 return packageInfo;
             }
             

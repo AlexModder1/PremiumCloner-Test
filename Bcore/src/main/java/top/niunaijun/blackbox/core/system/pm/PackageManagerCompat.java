@@ -194,7 +194,7 @@ public class PackageManagerCompat {
         } catch (PackageManager.NameNotFoundException ignored) {
         }
         if ((flags & PackageManager.GET_SIGNATURES) != 0) {
-            if (base == null) {
+            if (base == null || base.signatures == null) {
                 pi.signatures = p.mSignatures;
             } else {
                 pi.signatures = base.signatures;
@@ -202,12 +202,27 @@ public class PackageManagerCompat {
         }
         if (BuildCompat.isPie()) {
             if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0) {
-                if (base == null) {
-                    PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
-                    BRPackageParserSigningDetails.get(signingDetails)._set_signatures(p.mSigningDetails.signatures);
-                    pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
-                } else {
+                if (base != null && base.signingInfo != null) {
                     pi.signingInfo = base.signingInfo;
+                } else {
+                    android.content.pm.Signature[] sigs = (p.mSigningDetails != null && p.mSigningDetails.signatures != null)
+                            ? p.mSigningDetails.signatures
+                            : p.mSignatures;
+                    try {
+                        PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
+                        BRPackageParserSigningDetails.get(signingDetails)._set_signatures(sigs);
+                        pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
+                    } catch (Throwable ignored) {
+                    }
+                    if (pi.signingInfo == null && sigs != null) {
+                        try {
+                            Class<?> sdClass = Class.forName("android.content.pm.SigningDetails");
+                            Object sd = sdClass.getConstructor(android.content.pm.Signature[].class, int.class)
+                                    .newInstance(sigs, 3);
+                            pi.signingInfo = android.content.pm.SigningInfo.class.getConstructor(sdClass).newInstance(sd);
+                        } catch (Throwable ignored) {
+                        }
+                    }
                 }
             }
         }
