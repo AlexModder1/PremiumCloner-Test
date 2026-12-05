@@ -234,7 +234,7 @@ public class AppServiceDispatcher {
         }
         String currentPkg = BActivityThread.getAppPackageName();
         if (currentPkg != null && !currentPkg.equals(serviceInfo.packageName)) {
-            Log.w(TAG, "Ignoring service " + serviceInfo.name + " for " + serviceInfo.packageName + " in process " + currentPkg);
+            android.util.Log.w("AppServiceDispatcher", "Ignoring service " + serviceInfo.name + " for " + serviceInfo.packageName + " in process " + currentPkg);
             return null;
         }
 
