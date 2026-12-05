@@ -69,11 +69,49 @@ public class ITelephonyManagerProxy extends BinderInvocationStub {
 		}
 	}
 
+	private static String generateValidImei() {
+		String hash = Md5Utils.md5(BlackBoxCore.getHostPkg());
+		StringBuilder sb = new StringBuilder("35824005");
+		for (int i = 0; i < 6; i++) {
+			int val = Character.digit(hash.charAt(i % hash.length()), 16);
+			sb.append(Math.abs(val) % 10);
+		}
+		int sum = 0;
+		for (int i = 0; i < 14; i++) {
+			int d = sb.charAt(i) - '0';
+			if (i % 2 == 1) {
+				d *= 2;
+				if (d > 9) {
+					d -= 9;
+				}
+			}
+			sum += d;
+		}
+		int checkDigit = (10 - (sum % 10)) % 10;
+		sb.append(checkDigit);
+		return sb.toString();
+	}
+
+	private static String generateValidMeid() {
+		String hash = Md5Utils.md5(BlackBoxCore.getHostPkg());
+		return hash.substring(0, 14).toUpperCase(java.util.Locale.ROOT);
+	}
+
+	private static String generateValidImsi() {
+		String hash = Md5Utils.md5(BlackBoxCore.getHostPkg());
+		StringBuilder sb = new StringBuilder("310260");
+		for (int i = 0; i < 9; i++) {
+			int val = Character.digit(hash.charAt((i + 6) % hash.length()), 16);
+			sb.append(Math.abs(val) % 10);
+		}
+		return sb.toString();
+	}
+
 	@ProxyMethod("getDeviceId")
 	public static class GetDeviceId extends MethodHook {
 		@Override
 		protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-			return Md5Utils.md5(BlackBoxCore.getHostPkg());
+			return generateValidImei();
 		}
 	}
 
@@ -81,7 +119,7 @@ public class ITelephonyManagerProxy extends BinderInvocationStub {
 	public static class getImeiForSlot extends MethodHook {
 		@Override
 		protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-			return Md5Utils.md5(BlackBoxCore.getHostPkg());
+			return generateValidImei();
 		}
 	}
 
@@ -89,7 +127,7 @@ public class ITelephonyManagerProxy extends BinderInvocationStub {
 	public static class GetMeidForSlot extends MethodHook {
 		@Override
 		protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-			return Md5Utils.md5(BlackBoxCore.getHostPkg());
+			return generateValidMeid();
 		}
 	}
 
@@ -113,7 +151,7 @@ public class ITelephonyManagerProxy extends BinderInvocationStub {
 	public static class GetSubscriberId extends MethodHook {
 		@Override
 		protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-			return Md5Utils.md5(BlackBoxCore.getHostPkg());
+			return generateValidImsi();
 		}
 	}
 
@@ -121,7 +159,7 @@ public class ITelephonyManagerProxy extends BinderInvocationStub {
 	public static class GetDeviceIdWithFeature extends MethodHook {
 		@Override
 		protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-			return Md5Utils.md5(BlackBoxCore.getHostPkg());
+			return generateValidImei();
 		}
 	}
 
