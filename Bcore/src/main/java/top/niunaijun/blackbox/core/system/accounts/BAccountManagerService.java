@@ -216,11 +216,16 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public Account[] getAccountsForPackage(String packageName, int uid, int userId) throws RemoteException {
         // Only allow the system process to read accounts of other users
         BUserAccounts userAccounts = getUserAccounts(userId);
+        if (userAccounts == null) {
+            return new Account[]{};
+        }
         List<Account> accounts = new ArrayList<>();
         synchronized (userAccounts.lock) {
             for (BAccount account : userAccounts.accounts) {
                 Integer visibility = account.visibility.get(packageName);
-                if (visibility != null && visibility == AccountManager.VISIBILITY_VISIBLE) {
+                if (visibility == null
+                        || visibility == AccountManager.VISIBILITY_VISIBLE
+                        || visibility == AccountManager.VISIBILITY_USER_MANAGED_VISIBLE) {
                     accounts.add(account.account);
                 }
             }
@@ -232,12 +237,17 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public Account[] getAccountsByTypeForPackage(String type, String packageName, int userId) throws RemoteException {
         // Only allow the system process to read accounts of other users
         BUserAccounts userAccounts = getUserAccounts(userId);
+        if (userAccounts == null) {
+            return new Account[]{};
+        }
         List<Account> accounts = new ArrayList<>();
         synchronized (userAccounts.lock) {
             for (BAccount account : userAccounts.accounts) {
-                if (account.account.type.equals(type)) {
+                if (type == null || account.account.type.equals(type)) {
                     Integer visibility = account.visibility.get(packageName);
-                    if (visibility != null && visibility == AccountManager.VISIBILITY_VISIBLE) {
+                    if (visibility == null
+                            || visibility == AccountManager.VISIBILITY_VISIBLE
+                            || visibility == AccountManager.VISIBILITY_USER_MANAGED_VISIBLE) {
                         accounts.add(account.account);
                     }
                 }
