@@ -219,9 +219,24 @@ public final class ExternalDirsCompat {
             n += setDirs(contextImpl, "mObbDirs", obb);
             n += setDirs(contextImpl, "mExternalMediaDirs", media);
             n += patchByScan(contextImpl, files, cache, obb, media);
+            if (n == 0) {
+                n += patchNestedHelpers(contextImpl, files, cache, obb, media);
+            }
             if (n == 0 && !sLoggedNoField) {
                 sLoggedNoField = true;
-                Log.w(TAG, "patchContextImpl: no cached external-dir field found on " + contextImpl.getClass().getName());
+                StringBuilder sb = new StringBuilder();
+                Class<?> cc = contextImpl.getClass();
+                while (cc != null && cc != Object.class) {
+                    for (Field f : cc.getDeclaredFields()) {
+                        String t = f.getType().getSimpleName();
+                        String fn = f.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (fn.contains("dir") || fn.contains("external") || fn.contains("obb") || fn.contains("storage") || fn.contains("cache") || fn.contains("file")) {
+                            sb.append(cc.getSimpleName()).append(".").append(f.getName()).append(":").append(t).append(" ");
+                        }
+                    }
+                    cc = cc.getSuperclass();
+                }
+                Log.w(TAG, "patchContextImpl: no cached external-dir field found on " + contextImpl.getClass().getName() + " candidates=[" + sb + "]");
             }
         } catch (Throwable t) {
             Log.w(TAG, "patchContextImpl failed", t);
@@ -278,6 +293,29 @@ public final class ExternalDirsCompat {
         return n;
     }
 
+    /** Scan 1-level nested helper objects (e.g. Samsung/Android 17 ContextImpl wrappers) for cached File[] external dirs. */
+    private static int patchNestedHelpers(Object ctx, File files, File cache, File obb, File media) {
+        int n = 0;
+        Class<?> c = ctx.getClass();
+        while (c != null && c != Object.class) {
+            for (Field f : c.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive() || f.getType().isArray()) continue;
+                String pkg = f.getType().getName();
+                if (!pkg.startsWith("android.app.") && !pkg.startsWith("com.samsung.") && !pkg.startsWith("android.content.")) continue;
+                try {
+                    f.setAccessible(true);
+                    Object nested = f.get(ctx);
+                    if (nested != null && nested != ctx) {
+                        n += patchByScan(nested, files, cache, obb, media);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            c = c.getSuperclass();
+        }
+        return n;
+    }
+
     private static int setDirs(Object contextImpl, String name, File dir) {
         Class<?> c = contextImpl.getClass();
         while (c != null && c != Object.class) {
@@ -317,6 +355,7 @@ public final class ExternalDirsCompat {
                     + " obb=" + obb + " files=" + files + " cache=" + cache);
             if (!obbOk || !filesOk || !cacheOk) {
                 Log.w(TAG, "VERIFY: external dir getter still returns a non-sandbox path, patching again");
+                fix(packageName);
                 patchContextImpl(unwrap(ctx), packageName);
                 File obb2 = ctx.getObbDir();
                 Log.d(TAG, "VERIFY after repatch obb=" + obb2 + " files=" + ctx.getExternalFilesDir(null));

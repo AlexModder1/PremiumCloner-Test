@@ -40,6 +40,12 @@ public class IStorageManagerProxy extends BinderInvocationStub {
     @Override
     protected void inject(Object baseInvocation, Object proxyInvocation) {
         replaceSystemService("mount");
+        try {
+            java.lang.reflect.Field f = android.os.storage.StorageManager.class.getDeclaredField("sStorageManager");
+            f.setAccessible(true);
+            f.set(null, proxyInvocation);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
