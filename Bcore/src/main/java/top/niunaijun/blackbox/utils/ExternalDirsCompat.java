@@ -151,6 +151,9 @@ public final class ExternalDirsCompat {
 
     /** Diagnostics: what does the virtual app really get, and is the real path usable on this Android? */
     public static void diagnose(android.content.Context ctx, String packageName) {
+        if (!isUe4GamePackage(packageName)) {
+            return;
+        }
         try {
             Log.d(TAG, "SDK_INT=" + android.os.Build.VERSION.SDK_INT + " pkg=" + packageName);
             dumpEnvironment();
@@ -224,22 +227,6 @@ public final class ExternalDirsCompat {
             n += patchByScan(contextImpl, files, cache, obb, media);
             if (n == 0) {
                 n += patchNestedHelpers(contextImpl, files, cache, obb, media);
-            }
-            if (n == 0 && !sLoggedNoField) {
-                sLoggedNoField = true;
-                StringBuilder sb = new StringBuilder();
-                Class<?> cc = contextImpl.getClass();
-                while (cc != null && cc != Object.class) {
-                    for (Field f : cc.getDeclaredFields()) {
-                        String t = f.getType().getSimpleName();
-                        String fn = f.getName().toLowerCase(java.util.Locale.ROOT);
-                        if (fn.contains("dir") || fn.contains("external") || fn.contains("obb") || fn.contains("storage") || fn.contains("cache") || fn.contains("file")) {
-                            sb.append(cc.getSimpleName()).append(".").append(f.getName()).append(":").append(t).append(" ");
-                        }
-                    }
-                    cc = cc.getSuperclass();
-                }
-                Log.w(TAG, "patchContextImpl: no cached external-dir field found on " + contextImpl.getClass().getName() + " candidates=[" + sb + "]");
             }
         } catch (Throwable t) {
             Log.w(TAG, "patchContextImpl failed", t);
@@ -511,12 +498,15 @@ public final class ExternalDirsCompat {
      * ("init dir is blank" -> "user dir not usefull!"). On a working device the tree already existed.
      * Create the standard tree up-front (harmless if it already exists).
      */
+    private static boolean isUe4GamePackage(String packageName) {
+        if (packageName == null) return false;
+        return packageName.startsWith("com.pubg.") || packageName.equals("com.tencent.ig")
+                || packageName.equals("com.vng.pubgmobile") || packageName.equals("com.rekoo.pubgm")
+                || packageName.equals("com.tencent.tmgp.pubgmhd");
+    }
+
     private static void precreateUe4Tree(String packageName) {
-    if (packageName == null) return;
-    boolean ue = packageName.startsWith("com.pubg.") || packageName.equals("com.tencent.ig")
-            || packageName.equals("com.vng.pubgmobile") || packageName.equals("com.rekoo.pubgm")
-            || packageName.equals("com.tencent.tmgp.pubgmhd");
-    if (!ue) return;
+    if (!isUe4GamePackage(packageName)) return;
     File saved = new File(BEnvironment.getExternalDataDir(packageName),
             "files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved");
     ensureUe4ProjectDescriptor(packageName);

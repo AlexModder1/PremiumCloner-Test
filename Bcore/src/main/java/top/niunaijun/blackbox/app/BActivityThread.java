@@ -124,6 +124,7 @@ public class BActivityThread extends IBActivityThread.Stub {
     private static void dumpNativeThreads(String why) {
         Log.w(TAG, "=== NATIVE THREADS: " + why + " ===");
         try {
+            top.niunaijun.blackbox.core.RNative.dumpRecentIoCalls();
             File task = new File("/proc/self/task");
             String[] tids = task.list();
             if (tids != null) {
@@ -144,7 +145,6 @@ public class BActivityThread extends IBActivityThread.Stub {
                     }
                 }
             }
-            top.niunaijun.blackbox.core.RNative.dumpRecentIoCalls();
         } catch (Throwable t) {
             Log.w(TAG, "dumpNativeThreads failed", t);
         }

@@ -190,7 +190,8 @@ static bool isInterestingSecCall(const char *fn, const char *path, uintptr_t cal
 
 static void recordIoTrace(const char *fn, const char *path, void *retAddr) {
     if (path && (strstr(path, ".pak") || strstr(path, "ProgramBinaryCache") ||
-                 strstr(path, "/Content/") || strstr(path, "/Saved/SaveGames"))) {
+                 strstr(path, "/Content/") || strstr(path, "/Saved/SaveGames") ||
+                 strncmp(path, "/proc/self/task/", 16) == 0)) {
         return;
     }
     uintptr_t ca = (uintptr_t) retAddr;

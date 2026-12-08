@@ -2,6 +2,8 @@
 #include "Log.h"
 #include <cstring>
 #include <cstdlib>
+#include <climits>
+#include <cstdint>
 #include <vector>
 
 jmethodID getAbsolutePathMethodId;
@@ -17,8 +19,10 @@ char *replace(const char *str, const char *src, const char *dst) {
         pos += src_len;
     }
 
-    size_t result_len = strlen(str) + (dst_len - src_len) * count + 1;
-    char *result = (char *) malloc(result_len);
+    ptrdiff_t delta = (ptrdiff_t) dst_len - (ptrdiff_t) src_len;
+    ptrdiff_t total = (ptrdiff_t) strlen(str) + delta * count + 1;
+    if (total <= 0) total = 1;
+    char *result = (char *) malloc((size_t) total);
     if (!result) return nullptr;
     result[0] = '\0';
 
@@ -133,9 +137,18 @@ const char *IO::redirectPath(const char *__path) {
     if (redirected == __path) {
         return __path;
     }
-    char *ret = strdup(redirected.c_str());
-    ALOGD("redirectPath %s  => %s", __path, ret);
-    return ret;
+    static constexpr size_t kRingSlots = 16;
+    static constexpr size_t kSlotSize = PATH_MAX;
+    thread_local char tlsRing[kRingSlots][kSlotSize];
+    thread_local size_t tlsIdx = 0;
+    if (redirected.size() < kSlotSize) {
+        char *slot = tlsRing[tlsIdx++ % kRingSlots];
+        memcpy(slot, redirected.c_str(), redirected.size() + 1);
+        return slot;
+    }
+    thread_local std::string tlsOverflow;
+    tlsOverflow = std::move(redirected);
+    return tlsOverflow.c_str();
 }
 
 jstring IO::redirectPath(JNIEnv *env, jstring path) {

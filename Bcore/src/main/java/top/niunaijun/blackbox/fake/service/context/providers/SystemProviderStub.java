@@ -1,12 +1,15 @@
 package top.niunaijun.blackbox.fake.service.context.providers;
 
+import android.os.Bundle;
 import android.os.IInterface;
+import android.text.TextUtils;
 
 import java.lang.reflect.Method;
 
 import black.android.content.BRAttributionSource;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
+import top.niunaijun.blackbox.utils.Md5Utils;
 import top.niunaijun.blackbox.utils.compat.ContextCompat;
 
 /**
@@ -46,7 +49,25 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
 	@Override
 	public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
 		if ("asBinder".equals(method.getName())) {
-			return method.invoke(mBase, args);
+			Object result = method.invoke(mBase, args);
+		if ("call".equals(method.getName()) && result instanceof Bundle && args != null) {
+			boolean isAndroidId = false;
+			for (Object arg : args) {
+				if ("android_id".equals(arg)) {
+					isAndroidId = true;
+					break;
+				}
+			}
+			if (isAndroidId) {
+				Bundle b = (Bundle) result;
+				String val = b.getString("value");
+				if (TextUtils.isEmpty(val) || "0".equals(val)) {
+					String fallback = Md5Utils.md5(BlackBoxCore.getHostPkg() + ":android_id").substring(0, 16);
+					b.putString("value", fallback);
+				}
+			}
+		}
+		return result;
 		}
 		if (args != null && args.length > 0) {
 			if (args[0] instanceof String) {
@@ -62,6 +83,24 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
 				}
 			}
 		}
-		return method.invoke(mBase, args);
+		Object result = method.invoke(mBase, args);
+		if ("call".equals(method.getName()) && result instanceof Bundle && args != null) {
+			boolean isAndroidId = false;
+			for (Object arg : args) {
+				if ("android_id".equals(arg)) {
+					isAndroidId = true;
+					break;
+				}
+			}
+			if (isAndroidId) {
+				Bundle b = (Bundle) result;
+				String val = b.getString("value");
+				if (TextUtils.isEmpty(val) || "0".equals(val)) {
+					String fallback = Md5Utils.md5(BlackBoxCore.getHostPkg() + ":android_id").substring(0, 16);
+					b.putString("value", fallback);
+				}
+			}
+		}
+		return result;
 	}
 }
