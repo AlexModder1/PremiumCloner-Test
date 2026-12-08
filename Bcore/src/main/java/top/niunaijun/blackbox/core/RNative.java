@@ -46,10 +46,11 @@ public class RNative {
         if (origCallingUid > 0 && origCallingUid < Process.FIRST_APPLICATION_UID) return origCallingUid;
         if (origCallingUid > Process.LAST_APPLICATION_UID) return origCallingUid;
         if (origCallingUid == BlackBoxCore.getHostUid()) {
-            if(BActivityThread.getAppPackageName().equals("com.google.android.gms")){
+            String pkg = BActivityThread.getAppPackageName();
+            if ("com.google.android.gms".equals(pkg)) {
                 return Process.ROOT_UID;
             }
-            if(BActivityThread.getAppPackageName().equals("com.google.android.webview")){
+            if ("com.google.android.webview".equals(pkg)) {
                 return Process.myUid();
             }
             return BActivityThread.getCallingBUid();

@@ -181,6 +181,9 @@ public final class ExternalDirsCompat {
             Log.d(TAG, "NOW=" + new java.util.Date());
             File sbUe = new File(BEnvironment.getExternalDataDir(packageName), "files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/UpdateInfo");
             Log.d(TAG, "SANDBOX UpdateInfo " + sbUe + " exists=" + sbUe.isDirectory() + " canWrite=" + sbUe.canWrite());
+            File sbObb = BEnvironment.getExternalObbDir(packageName);
+            String[] obbFiles = sbObb.list();
+            Log.d(TAG, "SANDBOX OBB " + sbObb + " files=" + (obbFiles == null ? "null" : java.util.Arrays.toString(obbFiles)));
         } catch (Throwable t) {
             Log.w(TAG, "diagnose failed", t);
         }
