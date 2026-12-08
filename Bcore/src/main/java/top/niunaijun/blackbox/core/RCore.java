@@ -6,7 +6,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Process;
-import android.system.Os;
 import android.text.TextUtils;
 import android.util.Log;
 import java.io.File;
@@ -157,8 +156,6 @@ public class RCore {
                 
                 blackRule.add("/sdcard/Pictures");
                 blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
-
-                linkExternalObb(packageName, external, systemUserId, rule);
             }
             if (BlackBoxCore.get().setHideRoot()) {
                 hideRoot(rule);
@@ -201,60 +198,5 @@ public class RCore {
         String cmdline = new File(BEnvironment.getProcDir(appPid), "cmdline").getAbsolutePath();
         rule.put(proc + "cmdline", cmdline);
         rule.put(selfProc + "cmdline", cmdline);
-    }
-
-    private static void linkExternalObb(String packageName, File external, int systemUserId, Map<String, String> rule) {
-        try {
-            File internalObb = new File(external, "Android/obb/" + packageName);
-            String hostExtRoot = "/storage/emulated/" + systemUserId;
-            File legacySandboxObb = new File(hostExtRoot, "SdCard/Android/obb/" + packageName);
-            File realObb = new File(hostExtRoot, "Android/obb/" + packageName);
-
-            File obbSource = null;
-            if (hasObbFiles(legacySandboxObb)) {
-                obbSource = legacySandboxObb;
-            } else if (hasObbFiles(realObb)) {
-                obbSource = realObb;
-            }
-            if (obbSource == null || obbSource.equals(internalObb)) {
-                return;
-            }
-
-            rule.put("/sdcard/Android/obb/" + packageName, obbSource.getAbsolutePath());
-            rule.put(String.format("/storage/emulated/%d/Android/obb/%s", systemUserId, packageName), obbSource.getAbsolutePath());
-
-            if (!internalObb.exists()) {
-                internalObb.mkdirs();
-            }
-            File[] files = obbSource.listFiles();
-            if (files == null) return;
-            for (File src : files) {
-                if (src == null || !src.isFile() || !src.getName().endsWith(".obb")) continue;
-                File dst = new File(internalObb, src.getName());
-                if (!dst.exists()) {
-                    // Remove dangling symlink if present before re-creating.
-                    dst.delete();
-                    try {
-                        Os.symlink(src.getAbsolutePath(), dst.getAbsolutePath());
-                    } catch (Throwable t) {
-                        Log.w(TAG, "symlink OBB failed: " + dst + " -> " + src, t);
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "linkExternalObb failed for " + packageName, t);
-        }
-    }
-
-    private static boolean hasObbFiles(File dir) {
-        if (dir == null || !dir.isDirectory()) return false;
-        File[] files = dir.listFiles();
-        if (files == null) return false;
-        for (File f : files) {
-            if (f != null && f.isFile() && f.getName().endsWith(".obb")) {
-                return true;
-            }
-        }
-        return false;
     }
 }

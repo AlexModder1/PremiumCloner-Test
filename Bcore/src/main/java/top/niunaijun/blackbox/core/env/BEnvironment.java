@@ -22,9 +22,7 @@ public class BEnvironment {
   //  private static final File sExternalVirtualRoot = BlackBoxCore.getContext().getExternalFilesDir("RIYAZcore");
     private static final File sVBoxRoot = BlackBoxCore.getContext().getFilesDir();
   //  private static final File sVBoxRoot = new File(BlackBoxCore.getContext().getCacheDir().getParent(), "RIYAZcore");
-    // Use internal app filesDir (ext4/f2fs) instead of /storage/emulated/0 (FUSE) to avoid
-    // Android 14-17 MediaProvider FUSE fuse_simple_request hangs on Samsung/iQOO.
-    private static final File sExternalVBoxRoot = sVBoxRoot;
+    private static final File sExternalVBoxRoot = realExternalRoot();
 
     private static File realExternalRoot() {
         File root = Environment.getExternalStorageDirectory();
