@@ -260,6 +260,10 @@ static int (*orig_mkdirat)(int, const char *, mode_t) = nullptr;
 static int (*orig_stat)(const char *, struct stat *) = nullptr;
 static int (*orig_lstat)(const char *, struct stat *) = nullptr;
 static int (*orig_fstatat)(int, const char *, struct stat *, int) = nullptr;
+static int (*orig_statfs)(const char *, void *) = nullptr;
+static int (*orig_statfs64)(const char *, void *) = nullptr;
+static int (*orig_statvfs)(const char *, void *) = nullptr;
+static int (*orig_statvfs64)(const char *, void *) = nullptr;
 static int (*orig_rename)(const char *, const char *) = nullptr;
 static int (*orig_renameat)(int, const char *, int, const char *) = nullptr;
 static int (*orig_unlink)(const char *) = nullptr;
@@ -573,6 +577,42 @@ static int new_stat(const char *pathname, struct stat *statbuf) {
     return orig_stat(pathname, statbuf);
 }
 
+static int new_statfs(const char *pathname, void *buf) {
+    recordIoTrace("statfs", pathname, __builtin_return_address(0));
+    if (shouldRedirect(pathname)) {
+        std::string r = redirectProcCmdlineIfNeeded(pathname);
+        return orig_statfs(r.c_str(), buf);
+    }
+    return orig_statfs(pathname, buf);
+}
+
+static int new_statfs64(const char *pathname, void *buf) {
+    recordIoTrace("statfs64", pathname, __builtin_return_address(0));
+    if (shouldRedirect(pathname)) {
+        std::string r = redirectProcCmdlineIfNeeded(pathname);
+        return orig_statfs64(r.c_str(), buf);
+    }
+    return orig_statfs64(pathname, buf);
+}
+
+static int new_statvfs(const char *pathname, void *buf) {
+    recordIoTrace("statvfs", pathname, __builtin_return_address(0));
+    if (shouldRedirect(pathname)) {
+        std::string r = redirectProcCmdlineIfNeeded(pathname);
+        return orig_statvfs(r.c_str(), buf);
+    }
+    return orig_statvfs(pathname, buf);
+}
+
+static int new_statvfs64(const char *pathname, void *buf) {
+    recordIoTrace("statvfs64", pathname, __builtin_return_address(0));
+    if (shouldRedirect(pathname)) {
+        std::string r = redirectProcCmdlineIfNeeded(pathname);
+        return orig_statvfs64(r.c_str(), buf);
+    }
+    return orig_statvfs64(pathname, buf);
+}
+
 static int new_lstat(const char *pathname, struct stat *statbuf) {
     recordIoTrace("lstat", pathname, __builtin_return_address(0));
     if (shouldRedirect(pathname)) {
@@ -875,6 +915,10 @@ static const HookEntry g_hook_entries[] = {
     {"mkdirat", (void *) new_mkdirat},
     {"stat", (void *) new_stat},
     {"stat64", (void *) new_stat},
+    {"statfs", (void *) new_statfs},
+    {"statfs64", (void *) new_statfs64},
+    {"statvfs", (void *) new_statvfs},
+    {"statvfs64", (void *) new_statvfs64},
     {"lstat", (void *) new_lstat},
     {"lstat64", (void *) new_lstat},
     {"fstatat", (void *) new_fstatat},
@@ -967,6 +1011,10 @@ static void *findReplacement(const char *symName) {
             if (strcmp(symName, "mkdir") == 0 && !orig_mkdir) return nullptr;
             if (strcmp(symName, "mkdirat") == 0 && !orig_mkdirat) return nullptr;
             if ((strcmp(symName, "stat") == 0 || strcmp(symName, "stat64") == 0) && !orig_stat) return nullptr;
+            if (strcmp(symName, "statfs") == 0 && !orig_statfs) return nullptr;
+            if (strcmp(symName, "statfs64") == 0 && !orig_statfs64) return nullptr;
+            if (strcmp(symName, "statvfs") == 0 && !orig_statvfs) return nullptr;
+            if (strcmp(symName, "statvfs64") == 0 && !orig_statvfs64) return nullptr;
             if ((strcmp(symName, "lstat") == 0 || strcmp(symName, "lstat64") == 0) && !orig_lstat) return nullptr;
             if ((strcmp(symName, "fstatat") == 0 || strcmp(symName, "fstatat64") == 0) && !orig_fstatat) return nullptr;
             if (strcmp(symName, "rename") == 0 && !orig_rename) return nullptr;
@@ -1164,6 +1212,10 @@ void NativeIOHook::init() {
         resolveSym(libc, "mkdir", orig_mkdir);
         resolveSym(libc, "mkdirat", orig_mkdirat);
         resolveSym(libc, "stat", orig_stat);
+        resolveSym(libc, "statfs", orig_statfs);
+        resolveSym(libc, "statfs64", orig_statfs64);
+        resolveSym(libc, "statvfs", orig_statvfs);
+        resolveSym(libc, "statvfs64", orig_statvfs64);
         resolveSym(libc, "lstat", orig_lstat);
         resolveSym(libc, "fstatat", orig_fstatat);
         resolveSym(libc, "rename", orig_rename);
