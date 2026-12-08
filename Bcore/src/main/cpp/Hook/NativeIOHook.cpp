@@ -1042,8 +1042,6 @@ static int dlIterateCallback(struct dl_phdr_info *info, size_t size, void *data)
             g_anogs_kill_epilogue = (uintptr_t) info->dlpi_addr + 0x47e6d8;
             g_anogs_bad_free_ret.store((uintptr_t) info->dlpi_addr + 0x4805f0, std::memory_order_relaxed);
         }
-        uintptr_t anogsBase = (uintptr_t) info->dlpi_addr;
-        *(volatile unsigned char *) (anogsBase + 0x56E454) = 1;
     }
     if (shouldSkipLibrary(info->dlpi_name)) return 0;
     if (g_patched_bases.count((uintptr_t) info->dlpi_addr)) return 0;
