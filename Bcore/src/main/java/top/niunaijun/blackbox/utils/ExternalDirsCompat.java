@@ -525,6 +525,30 @@ public final class ExternalDirsCompat {
     new File(apollo, "cache").mkdirs();
     new File(apollo, "temp").mkdirs();
     new File(apollo, "downloading").mkdirs();
+    cleanupApolloTestFilesAsync(new File(saved, "Paks"));
     Log.d(TAG, "precreated UE4 tree: " + saved);
 }
+
+    private static volatile boolean sApolloCleanupStarted = false;
+
+    private static void cleanupApolloTestFilesAsync(final File paksDir) {
+        if (sApolloCleanupStarted || paksDir == null || !paksDir.isDirectory()) return;
+        sApolloCleanupStarted = true;
+        Thread t = new Thread(() -> {
+            try {
+                String[] stale = paksDir.list((dir, name) -> name != null && name.startsWith("apollo_test_dir_file.test"));
+                if (stale != null && stale.length > 0) {
+                    int deleted = 0;
+                    for (String name : stale) {
+                        if (new File(paksDir, name).delete()) deleted++;
+                    }
+                    Log.d(TAG, "cleaned " + deleted + "/" + stale.length + " stale apollo_test_dir_file.test* in " + paksDir);
+                }
+            } catch (Throwable tr) {
+                Log.w(TAG, "cleanupApolloTestFilesAsync failed", tr);
+            }
+        }, "PC-ApolloCleanup");
+        t.setDaemon(true);
+        t.start();
+    }
 }
