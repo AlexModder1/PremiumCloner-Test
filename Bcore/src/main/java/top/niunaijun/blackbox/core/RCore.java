@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Process;
 import android.system.Os;
 import android.text.TextUtils;
@@ -207,9 +206,9 @@ public class RCore {
     private static void linkExternalObb(String packageName, File external, int systemUserId, Map<String, String> rule) {
         try {
             File internalObb = new File(external, "Android/obb/" + packageName);
-            File realExt = Environment.getExternalStorageDirectory();
-            File legacySandboxObb = realExt != null ? new File(realExt, "SdCard/Android/obb/" + packageName) : null;
-            File realObb = realExt != null ? new File(realExt, "Android/obb/" + packageName) : null;
+            String hostExtRoot = "/storage/emulated/" + systemUserId;
+            File legacySandboxObb = new File(hostExtRoot, "SdCard/Android/obb/" + packageName);
+            File realObb = new File(hostExtRoot, "Android/obb/" + packageName);
 
             File obbSource = null;
             if (hasObbFiles(legacySandboxObb)) {
