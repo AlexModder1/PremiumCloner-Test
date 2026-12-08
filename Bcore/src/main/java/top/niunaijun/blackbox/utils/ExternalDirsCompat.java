@@ -536,6 +536,9 @@ public final class ExternalDirsCompat {
         sApolloCleanupStarted = true;
         Thread t = new Thread(() -> {
             try {
+                if (!new File(paksDir, "apollo_test_dir_file.test0").exists()) {
+                    return;
+                }
                 String[] stale = paksDir.list((dir, name) -> name != null && name.startsWith("apollo_test_dir_file.test"));
                 if (stale != null && stale.length > 0) {
                     int deleted = 0;

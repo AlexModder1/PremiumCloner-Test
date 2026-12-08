@@ -264,6 +264,7 @@ static int (*orig_rename)(const char *, const char *) = nullptr;
 static int (*orig_renameat)(int, const char *, int, const char *) = nullptr;
 static int (*orig_unlink)(const char *) = nullptr;
 static int (*orig_unlinkat)(int, const char *, int) = nullptr;
+static int (*orig_remove)(const char *) = nullptr;
 static int (*orig_rmdir)(const char *) = nullptr;
 static int (*orig_chmod)(const char *, mode_t) = nullptr;
 static DIR *(*orig_opendir)(const char *) = nullptr;
@@ -618,6 +619,14 @@ static int new_unlinkat(int dirfd, const char *pathname, int flags) {
     return orig_unlinkat(dirfd, pathname, flags);
 }
 
+static int new_remove(const char *pathname) {
+    if (shouldRedirect(pathname)) {
+        std::string r = redirectProcCmdlineIfNeeded(pathname);
+        return orig_remove(r.c_str());
+    }
+    return orig_remove(pathname);
+}
+
 static int new_rmdir(const char *pathname) {
     if (shouldRedirect(pathname)) {
         std::string r = redirectProcCmdlineIfNeeded(pathname);
@@ -874,6 +883,7 @@ static const HookEntry g_hook_entries[] = {
     {"renameat", (void *) new_renameat},
     {"unlink", (void *) new_unlink},
     {"unlinkat", (void *) new_unlinkat},
+    {"remove", (void *) new_remove},
     {"rmdir", (void *) new_rmdir},
     {"chmod", (void *) new_chmod},
     {"opendir", (void *) new_opendir},
@@ -963,6 +973,7 @@ static void *findReplacement(const char *symName) {
             if (strcmp(symName, "renameat") == 0 && !orig_renameat) return nullptr;
             if (strcmp(symName, "unlink") == 0 && !orig_unlink) return nullptr;
             if (strcmp(symName, "unlinkat") == 0 && !orig_unlinkat) return nullptr;
+            if (strcmp(symName, "remove") == 0 && !orig_remove) return nullptr;
             if (strcmp(symName, "rmdir") == 0 && !orig_rmdir) return nullptr;
             if (strcmp(symName, "chmod") == 0 && !orig_chmod) return nullptr;
             if (strcmp(symName, "opendir") == 0 && !orig_opendir) return nullptr;
@@ -1159,6 +1170,7 @@ void NativeIOHook::init() {
         resolveSym(libc, "renameat", orig_renameat);
         resolveSym(libc, "unlink", orig_unlink);
         resolveSym(libc, "unlinkat", orig_unlinkat);
+        resolveSym(libc, "remove", orig_remove);
         resolveSym(libc, "rmdir", orig_rmdir);
         resolveSym(libc, "chmod", orig_chmod);
         resolveSym(libc, "opendir", orig_opendir);
