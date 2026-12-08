@@ -21,6 +21,7 @@ import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 public class IStorageManagerProxy extends BinderInvocationStub {
+    private static int sVolLogCount = 0;
 
     public IStorageManagerProxy() {
         super(BRServiceManager.get().getService("mount"));
@@ -83,17 +84,35 @@ public class IStorageManagerProxy extends BinderInvocationStub {
                 } catch (Throwable t) {
                     Slog.e("IStorageManagerProxy", "BStorageManager.getVolumeList failed: " + t.getMessage());
                 }
+                StorageVolume[] out;
                 if (volumeList == null || volumeList.length == 0) {
                     // Never hand the app the REAL volume: ContextImpl/Environment cache the first answer
                     // for the whole process (obb/files/cache dirs), so one early miss left the game
                     // with /storage/emulated/0/Android/... for good. Build the sandbox volume locally.
                     StorageVolume[] local = localSandboxVolumes(method, who, args);
                     if (local != null) {
-                        return appendRealPrimaryVolume(local, method, who, args);
+                        out = appendRealPrimaryVolume(local, method, who, args);
+                    } else {
+                        out = (StorageVolume[]) method.invoke(who, args);
                     }
-                    return method.invoke(who, args);
+                } else {
+                    out = appendRealPrimaryVolume(volumeList, method, who, args);
                 }
-                return appendRealPrimaryVolume(volumeList, method, who, args);
+                if (sVolLogCount < 8) {
+                    sVolLogCount++;
+                    StringBuilder sb = new StringBuilder();
+                    if (out != null) {
+                        for (StorageVolume v : out) {
+                            if (v != null) {
+                                try {
+                                    sb.append(v.getClass().getMethod("getPath").invoke(v)).append("(p=").append(v.isPrimary()).append(") ");
+                                } catch (Throwable ignored) {}
+                            }
+                        }
+                    }
+                    Slog.d("IStorageManagerProxy", "getVolumeList pkg=" + packageName + " flags=" + flags + " -> [" + sb + "]");
+                }
+                return out;
             } catch (Throwable t) {
                 Slog.e("IStorageManagerProxy", "Error in getVolumeList hook: " + t.getMessage(), t);
                 try {

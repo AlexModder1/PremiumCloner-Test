@@ -400,6 +400,7 @@ public class BActivityThread extends IBActivityThread.Stub {
         try { top.niunaijun.blackbox.utils.TwitterLoginCompat.patchApplicationInfo(applicationInfo); } catch (Throwable ignored) {}
         ContextCompat.fix(packageContext);
         RCore.get().enableRedirect(packageContext);
+        try { top.niunaijun.blackbox.utils.ExternalDirsCompat.fix(packageName); } catch (Throwable ignored) {}
         AppBindData bindData = new AppBindData();
         bindData.appInfo = applicationInfo;
         bindData.processName = processName;
