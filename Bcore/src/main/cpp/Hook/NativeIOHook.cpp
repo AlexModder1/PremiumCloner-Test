@@ -282,44 +282,6 @@ static int (*orig___system_property_get)(const char *, char *) = nullptr;
 static void *(*orig_dlopen)(const char *, int) = nullptr;
 static void *(*orig_android_dlopen_ext)(const char *, int, const void *) = nullptr;
 static long (*orig_syscall)(long, long, long, long, long, long, long) = nullptr;
-static void (*orig_free)(void *) = nullptr;
-
-#ifdef __aarch64__
-extern "C" {
-    uintptr_t g_anogs_kill_sleep_ret __attribute__((visibility("hidden"))) = 0;
-    uintptr_t g_anogs_kill_epilogue __attribute__((visibility("hidden"))) = 0;
-    void *g_orig_sleep_ptr __attribute__((visibility("hidden"))) = nullptr;
-}
-static std::atomic<uintptr_t> g_anogs_bad_free_ret{0};
-
-__attribute__((naked)) static unsigned int new_anogs_sleep(unsigned int) {
-    __asm__ __volatile__(
-        "adrp x9, g_anogs_kill_sleep_ret\n"
-        "ldr x9, [x9, :lo12:g_anogs_kill_sleep_ret]\n"
-        "cbz x9, 1f\n"
-        "cmp x30, x9\n"
-        "b.ne 1f\n"
-        "adrp x10, g_anogs_kill_epilogue\n"
-        "ldr x10, [x10, :lo12:g_anogs_kill_epilogue]\n"
-        "br x10\n"
-        "1:\n"
-        "adrp x11, g_orig_sleep_ptr\n"
-        "ldr x11, [x11, :lo12:g_orig_sleep_ptr]\n"
-        "br x11\n"
-    );
-}
-
-static void new_anogs_free(void *ptr) {
-    uintptr_t badRet = g_anogs_bad_free_ret.load(std::memory_order_relaxed);
-    if (badRet && (uintptr_t) __builtin_return_address(0) == badRet) {
-        return;
-    }
-    if (orig_free) {
-        orig_free(ptr);
-    }
-}
-#endif
-
 static int maybeOpenFilteredProc(const char *pathname, int flags) {
     ProcFilterKind kind = getProcFilterKind(pathname);
     if ((flags & O_ACCMODE) != O_RDONLY || kind == PROC_NONE) {
@@ -945,6 +907,11 @@ static const HookEntry g_hook_entries[] = {
 static bool shouldSkipLibrary(const char *name) {
     if (!name || name[0] == '\0') return true;
     if (strstr(name, "libRIYAZcore.so")) return true;
+    if (strstr(name, "libanogs.so")) return true;
+    if (strstr(name, "libtersafe.so")) return true;
+    if (strstr(name, "libanort.so")) return true;
+    if (strstr(name, "libhdmpve")) return true;
+    if (strstr(name, "libTBlueData.so")) return true;
     if (strstr(name, "[vdso]")) return true;
     if (strstr(name, "com.google.android.webview")) return true;
     if (strstr(name, "libwebviewchromium.so")) return true;
@@ -1061,14 +1028,8 @@ static void patchRelaTable(uintptr_t base,
         }
         uint32_t symIdx = ELF64_R_SYM(rela.r_info);
         const char *symName = strtab + symtab[symIdx].st_name;
+        (void) isAnogs;
         void *replacement = findReplacement(symName);
-        if (!replacement && isAnogs) {
-            if (strcmp(symName, "sleep") == 0 && g_orig_sleep_ptr) {
-                replacement = (void *) new_anogs_sleep;
-            } else if (strcmp(symName, "free") == 0 && orig_free) {
-                replacement = (void *) new_anogs_free;
-            }
-        }
         if (!replacement) continue;
 
         void **gotSlot = (void **) (base + rela.r_offset);
@@ -1098,9 +1059,6 @@ static int dlIterateCallback(struct dl_phdr_info *info, size_t size, void *data)
         if (minAddr < maxAddr) {
             g_anogs_start.store(minAddr, std::memory_order_relaxed);
             g_anogs_end.store(maxAddr, std::memory_order_relaxed);
-            g_anogs_kill_sleep_ret = (uintptr_t) info->dlpi_addr + 0x47e6f4;
-            g_anogs_kill_epilogue = (uintptr_t) info->dlpi_addr + 0x47e6d8;
-            g_anogs_bad_free_ret.store((uintptr_t) info->dlpi_addr + 0x4805f0, std::memory_order_relaxed);
         }
     }
     if (shouldSkipLibrary(info->dlpi_name)) return 0;
@@ -1233,8 +1191,6 @@ void NativeIOHook::init() {
         resolveSym(libc, "getcwd", orig_getcwd);
         resolveSym(libc, "__system_property_get", orig___system_property_get);
         resolveSym(libc, "syscall", orig_syscall);
-        resolveSym(libc, "free", orig_free);
-        g_orig_sleep_ptr = xdl_sym(libc, "sleep", nullptr);
         xdl_close(libc);
 
         void *libdl = xdl_open("libdl.so", XDL_DEFAULT);

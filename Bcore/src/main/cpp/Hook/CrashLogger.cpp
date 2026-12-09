@@ -885,41 +885,8 @@ static void *hook_android_dlopen_ext(const char *filename, int flags, const void
 #endif
 
 void CrashLogger::init() {
-    std::call_once(sInitOnce, []() {
-        orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
-        orig_dlopen = (void *(*)(const char *, int)) dlsym(RTLD_DEFAULT, "dlopen");
-        orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
-        sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
-        orig_android_set_abort_message = (void (*)(const char *)) dlsym(RTLD_DEFAULT, "android_set_abort_message");
-        orig_android_log_write = (int (*)(int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_write");
-        orig_android_log_buf_write = (int (*)(int, int, const char *, const char *)) dlsym(RTLD_DEFAULT, "__android_log_buf_write");
-        orig_android_log_log_message = (void (*)(ALogMessageShim *)) dlsym(RTLD_DEFAULT, "__android_log_log_message");
-
-        build_device_info();
-
-        auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
-        if (add_special) {
-            int sigs[3] = {SIGBUS, SIGABRT, SIGILL};
-            for (int sig : sigs) {
-                SigchainAction sca{};
-                sca.sc_sigaction = special_signal_handler;
-                sigemptyset(&sca.sc_mask);
-                sca.sc_flags = kSigchainAllowNoReturn;
-                add_special(sig, &sca);
-            }
-        }
-        ensure_crash_logger_installed();
-#if defined(__aarch64__) || defined(__arm__)
-        rescan_loaded_libs();
-#endif
-
-        ALOGD("CrashLogger initialized (NativeCrash + bcore_crash.txt)");
-    });
+    // Disabled: installing sigaction / libsigchain / dlopen GOT hooks triggers anti-cheat signal integrity checks.
 }
 
 void CrashLogger::refresh() {
-#if defined(__aarch64__) || defined(__arm__)
-    std::lock_guard<std::mutex> lock(sPatchMutex);
-    dl_iterate_phdr(dl_iterate_cb, nullptr);
-#endif
 }
