@@ -23,6 +23,7 @@
 #include <string>
 #include <mutex>
 #include <unordered_set>
+#include <unordered_map>
 
 #ifndef MFD_CLOEXEC
 #define MFD_CLOEXEC 0x0001U
@@ -1301,14 +1302,35 @@ void NativeIOHook::init() {
 void NativeIOHook::refresh() {
 }
 
+#ifdef __aarch64__
+static std::unordered_map<void *, void *> g_inline_trampolines;
+#endif
+
 template <typename Fn>
 static void inlineHookLibcSym(void *libc, const char *name, Fn replacement, Fn &origOut) {
 #ifdef __aarch64__
-    void *sym = xdl_sym(libc, name, nullptr);
+    size_t sym_size = 0;
+    void *sym = xdl_sym(libc, name, &sym_size);
     if (!sym) return;
+
+    auto it = g_inline_trampolines.find(sym);
+    if (it != g_inline_trampolines.end()) {
+        if (it->second) {
+            origOut = reinterpret_cast<Fn>(it->second);
+        }
+        return;
+    }
+
+    size_t needed = ((reinterpret_cast<uint64_t>(sym) + 8u) & 7u) != 0u ? 20u : 16u;
+    if (sym_size > 0 && sym_size < needed) {
+        ALOGD("NativeIOHook: skipping short symbol %s (size=%zu < %zu)", name, sym_size, needed);
+        return;
+    }
+
     void *orig = nullptr;
     A64HookFunction(sym, (void *) replacement, &orig);
     if (orig) {
+        g_inline_trampolines[sym] = orig;
         origOut = reinterpret_cast<Fn>(orig);
     }
 #else
@@ -1337,7 +1359,6 @@ void NativeIOHook::enableLibcInline() {
     inlineHookLibcSym(libc, "faccessat", new_faccessat, orig_faccessat);
     inlineHookLibcSym(libc, "mkdirat", new_mkdirat, orig_mkdirat);
     inlineHookLibcSym(libc, "fstatat", new_fstatat, orig_fstatat);
-    inlineHookLibcSym(libc, "renameat", new_renameat, orig_renameat);
     inlineHookLibcSym(libc, "unlinkat", new_unlinkat, orig_unlinkat);
     inlineHookLibcSym(libc, "readlinkat", new_readlinkat, orig_readlinkat);
     inlineHookLibcSym(libc, "opendir", new_opendir, orig_opendir);
