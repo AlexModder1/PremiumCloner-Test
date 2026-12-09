@@ -1293,20 +1293,12 @@ void NativeIOHook::init() {
         }
     }
 
-    refresh();
-    ALOGD("NativeIOHook initialized (GOT/PLT mode)");
+    ALOGD("NativeIOHook initialized (libc/libdl inline mode, zero GOT patches)");
 #endif
+    enableLibcInline();
 }
 
 void NativeIOHook::refresh() {
-#ifdef __aarch64__
-    {
-        std::lock_guard<std::mutex> lock(g_hook_mutex);
-        if (!g_native_io_initialized) return;
-        dl_iterate_phdr(dlIterateCallback, nullptr);
-    }
-    CrashLogger::refresh();
-#endif
 }
 
 template <typename Fn>
@@ -1329,7 +1321,6 @@ static void inlineHookLibcSym(void *libc, const char *name, Fn replacement, Fn &
 
 void NativeIOHook::enableLibcInline() {
 #ifdef __aarch64__
-    init();
     static bool g_libc_inline_done = false;
     std::lock_guard<std::mutex> lock(g_hook_mutex);
     if (g_libc_inline_done) return;
@@ -1356,13 +1347,27 @@ void NativeIOHook::enableLibcInline() {
     inlineHookLibcSym(libc, "access", new_access, orig_access);
     inlineHookLibcSym(libc, "mkdir", new_mkdir, orig_mkdir);
     inlineHookLibcSym(libc, "stat", new_stat, orig_stat);
+    inlineHookLibcSym(libc, "statfs", new_statfs, orig_statfs);
+    inlineHookLibcSym(libc, "statfs64", new_statfs64, orig_statfs64);
+    inlineHookLibcSym(libc, "statvfs", new_statvfs, orig_statvfs);
+    inlineHookLibcSym(libc, "statvfs64", new_statvfs64, orig_statvfs64);
     inlineHookLibcSym(libc, "lstat", new_lstat, orig_lstat);
     inlineHookLibcSym(libc, "rename", new_rename, orig_rename);
     inlineHookLibcSym(libc, "unlink", new_unlink, orig_unlink);
+    inlineHookLibcSym(libc, "remove", new_remove, orig_remove);
     inlineHookLibcSym(libc, "rmdir", new_rmdir, orig_rmdir);
     inlineHookLibcSym(libc, "readlink", new_readlink, orig_readlink);
+    inlineHookLibcSym(libc, "realpath", new_realpath, orig_realpath);
+    inlineHookLibcSym(libc, "getcwd", new_getcwd, orig_getcwd);
+    inlineHookLibcSym(libc, "__system_property_get", new___system_property_get, orig___system_property_get);
 
     xdl_close(libc);
+
+    void *libdl = xdl_open("libdl.so", XDL_DEFAULT);
+    if (libdl) {
+        inlineHookLibcSym(libdl, "dl_iterate_phdr", new_dl_iterate_phdr, orig_dl_iterate_phdr);
+        xdl_close(libdl);
+    }
     ALOGD("NativeIOHook: libc inline hooks enabled for Google/GMS process");
 #endif
 }
