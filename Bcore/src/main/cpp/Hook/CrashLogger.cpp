@@ -895,11 +895,14 @@ void CrashLogger::init() {
 
         auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
         if (add_special) {
-            SigchainAction sca{};
-            sca.sc_sigaction = special_signal_handler;
-            sigemptyset(&sca.sc_mask);
-            sca.sc_flags = kSigchainAllowNoReturn;
-            add_special(SIGBUS, &sca);
+            int sigs[2] = {SIGBUS, SIGSEGV};
+            for (int sig : sigs) {
+                SigchainAction sca{};
+                sca.sc_sigaction = special_signal_handler;
+                sigemptyset(&sca.sc_mask);
+                sca.sc_flags = kSigchainAllowNoReturn;
+                add_special(sig, &sca);
+            }
         }
         auto real_sigaction = orig_sigaction ? orig_sigaction : sigaction;
         struct sigaction sa{};
@@ -907,7 +910,8 @@ void CrashLogger::init() {
         sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
         sigemptyset(&sa.sa_mask);
         real_sigaction(SIGBUS, &sa, &sOldSigBus);
-        ALOGD("CrashLogger SIGBUS-only diagnostic -> Documents/bcore_crash_latest.txt");
+        real_sigaction(SIGSEGV, &sa, &sOldSigSegv);
+        ALOGD("CrashLogger SIGBUS+SIGSEGV diagnostic -> Documents/bcore_crash_latest.txt");
     });
 }
 
