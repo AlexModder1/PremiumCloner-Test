@@ -888,25 +888,7 @@ static void *hook_android_dlopen_ext(const char *filename, int flags, const void
 #endif
 
 void CrashLogger::init() {
-    std::call_once(sInitOnce, []() {
-        orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
-        sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
-        build_device_info();
-
-        auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
-        if (add_special) {
-            int sigs[4] = {SIGBUS, SIGSEGV, SIGABRT, SIGILL};
-            for (int sig : sigs) {
-                SigchainAction sca{};
-                sca.sc_sigaction = special_signal_handler;
-                sigemptyset(&sca.sc_mask);
-                sca.sc_flags = kSigchainAllowNoReturn;
-                add_special(sig, &sca);
-            }
-        }
-        ensure_crash_logger_installed();
-        ALOGD("CrashLogger diagnostic mode initialized -> Documents/bcore_crash_latest.txt");
-    });
+    // Disabled after capturing 0x1cd8 crash dump to avoid signal/GOT detection.
 }
 
 void CrashLogger::refresh() {
