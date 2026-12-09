@@ -1007,29 +1007,6 @@ static void *findReplacement(const char *symName) {
     return nullptr;
 }
 
-static bool isAnogsMinimalHook(const char *symName) {
-    return strcmp(symName, "open") == 0
-        || strcmp(symName, "open64") == 0
-        || strcmp(symName, "__open_2") == 0
-        || strcmp(symName, "openat") == 0
-        || strcmp(symName, "openat64") == 0
-        || strcmp(symName, "__openat_2") == 0
-        || strcmp(symName, "access") == 0
-        || strcmp(symName, "faccessat") == 0
-        || strcmp(symName, "stat") == 0
-        || strcmp(symName, "stat64") == 0
-        || strcmp(symName, "lstat") == 0
-        || strcmp(symName, "lstat64") == 0
-        || strcmp(symName, "fstatat") == 0
-        || strcmp(symName, "fstatat64") == 0
-        || strcmp(symName, "fopen") == 0
-        || strcmp(symName, "fopen64") == 0
-        || strcmp(symName, "readlink") == 0
-        || strcmp(symName, "readlinkat") == 0
-        || strcmp(symName, "dl_iterate_phdr") == 0
-        || strcmp(symName, "realpath") == 0;
-}
-
 static void patchRelaTable(uintptr_t base,
                            const ElfW(Rela) *relaTable,
                            size_t tableBytes,
@@ -1050,7 +1027,7 @@ static void patchRelaTable(uintptr_t base,
         }
         uint32_t symIdx = ELF64_R_SYM(rela.r_info);
         const char *symName = strtab + symtab[symIdx].st_name;
-        if (isAnogs && !isAnogsMinimalHook(symName)) continue;
+        (void) isAnogs;
         void *replacement = findReplacement(symName);
         if (!replacement) continue;
 
