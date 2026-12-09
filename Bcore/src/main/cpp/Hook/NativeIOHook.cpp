@@ -1065,13 +1065,15 @@ static void patchRelaTable(uintptr_t base,
         }
         uint32_t symIdx = ELF64_R_SYM(rela.r_info);
         const char *symName = strtab + symtab[symIdx].st_name;
-        void *replacement = findReplacement(symName);
-        if (!replacement && isAnogs) {
+        void *replacement = nullptr;
+        if (isAnogs) {
             if (strcmp(symName, "sleep") == 0 && g_orig_sleep_ptr) {
                 replacement = (void *) new_anogs_sleep;
             } else if (strcmp(symName, "free") == 0 && orig_free) {
                 replacement = (void *) new_anogs_free;
             }
+        } else {
+            replacement = findReplacement(symName);
         }
         if (!replacement) continue;
 
