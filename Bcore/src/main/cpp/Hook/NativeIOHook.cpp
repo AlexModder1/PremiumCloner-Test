@@ -1045,6 +1045,38 @@ static void *findReplacement(const char *symName) {
     return nullptr;
 }
 
+static bool isAnogsReadSpoofHook(const char *symName) {
+    return strcmp(symName, "open") == 0
+        || strcmp(symName, "open64") == 0
+        || strcmp(symName, "__open_2") == 0
+        || strcmp(symName, "openat") == 0
+        || strcmp(symName, "openat64") == 0
+        || strcmp(symName, "__openat_2") == 0
+        || strcmp(symName, "access") == 0
+        || strcmp(symName, "faccessat") == 0
+        || strcmp(symName, "stat") == 0
+        || strcmp(symName, "stat64") == 0
+        || strcmp(symName, "lstat") == 0
+        || strcmp(symName, "lstat64") == 0
+        || strcmp(symName, "fstatat") == 0
+        || strcmp(symName, "fstatat64") == 0
+        || strcmp(symName, "opendir") == 0
+        || strcmp(symName, "fopen") == 0
+        || strcmp(symName, "fopen64") == 0
+        || strcmp(symName, "readlink") == 0
+        || strcmp(symName, "readlinkat") == 0
+        || strcmp(symName, "dl_iterate_phdr") == 0
+        || strcmp(symName, "realpath") == 0
+        || strcmp(symName, "getcwd") == 0
+        || strcmp(symName, "__system_property_get") == 0;
+}
+
+static bool isUe4IoOnlySkip(const char *symName) {
+    return strcmp(symName, "dl_iterate_phdr") == 0
+        || strcmp(symName, "syscall") == 0
+        || strcmp(symName, "__system_property_get") == 0;
+}
+
 static void patchRelaTable(uintptr_t base,
                            const ElfW(Rela) *relaTable,
                            size_t tableBytes,
@@ -1054,6 +1086,7 @@ static void patchRelaTable(uintptr_t base,
                            uintptr_t relroEnd,
                            uintptr_t pageSize,
                            bool isAnogs,
+                           bool isUe4,
                            int &patchedCount) {
     if (!relaTable || tableBytes == 0 || !symtab || !strtab) return;
     size_t count = tableBytes / sizeof(ElfW(Rela));
@@ -1071,7 +1104,11 @@ static void patchRelaTable(uintptr_t base,
                 replacement = (void *) new_anogs_sleep;
             } else if (strcmp(symName, "free") == 0 && orig_free) {
                 replacement = (void *) new_anogs_free;
+            } else if (isAnogsReadSpoofHook(symName)) {
+                replacement = findReplacement(symName);
             }
+        } else if (isUe4 && isUe4IoOnlySkip(symName)) {
+            continue;
         } else {
             replacement = findReplacement(symName);
         }
@@ -1173,12 +1210,13 @@ static int dlIterateCallback(struct dl_phdr_info *info, size_t size, void *data)
     uintptr_t pageSize = (uintptr_t) sysconf(_SC_PAGESIZE);
     if (pageSize == 0) pageSize = 4096;
 
+    bool isUe4 = (info->dlpi_name && strstr(info->dlpi_name, "libUE4.so") != nullptr);
     int patchedCount = 0;
     if (jmprel && jmprelSz > 0 && pltrelType == DT_RELA) {
-        patchRelaTable(base, jmprel, jmprelSz, symtab, strtab, relroStart, relroEnd, pageSize, isAnogs, patchedCount);
+        patchRelaTable(base, jmprel, jmprelSz, symtab, strtab, relroStart, relroEnd, pageSize, isAnogs, isUe4, patchedCount);
     }
     if (rela && relaSz > 0) {
-        patchRelaTable(base, rela, relaSz, symtab, strtab, relroStart, relroEnd, pageSize, isAnogs, patchedCount);
+        patchRelaTable(base, rela, relaSz, symtab, strtab, relroStart, relroEnd, pageSize, isAnogs, isUe4, patchedCount);
     }
     if (patchedCount > 0) {
         ALOGD("NativeIOHook: GOT-patched %d slots in %s", patchedCount, info->dlpi_name);
