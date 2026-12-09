@@ -890,8 +890,6 @@ static void *hook_android_dlopen_ext(const char *filename, int flags, const void
 void CrashLogger::init() {
     std::call_once(sInitOnce, []() {
         orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
-        orig_dlopen = (void *(*)(const char *, int)) dlsym(RTLD_DEFAULT, "dlopen");
-        orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
         sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
         build_device_info();
 
@@ -907,10 +905,7 @@ void CrashLogger::init() {
             }
         }
         ensure_crash_logger_installed();
-#if defined(__aarch64__) || defined(__arm__)
-        rescan_loaded_libs();
-#endif
-        ALOGD("CrashLogger full diagnostic -> NativeCrash logcat + Documents/bcore_crash_latest.txt");
+        ALOGD("CrashLogger 4-signal diagnostic (no GOT rescan) -> Documents/bcore_crash_latest.txt");
     });
 }
 
