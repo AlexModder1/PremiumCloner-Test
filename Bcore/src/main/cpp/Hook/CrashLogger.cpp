@@ -890,12 +890,14 @@ static void *hook_android_dlopen_ext(const char *filename, int flags, const void
 void CrashLogger::init() {
     std::call_once(sInitOnce, []() {
         orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
+        orig_dlopen = (void *(*)(const char *, int)) dlsym(RTLD_DEFAULT, "dlopen");
+        orig_android_dlopen_ext = (void *(*)(const char *, int, const void *)) dlsym(RTLD_DEFAULT, "android_dlopen_ext");
         sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
         build_device_info();
 
         auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
         if (add_special) {
-            int sigs[2] = {SIGBUS, SIGSEGV};
+            int sigs[4] = {SIGBUS, SIGSEGV, SIGABRT, SIGILL};
             for (int sig : sigs) {
                 SigchainAction sca{};
                 sca.sc_sigaction = special_signal_handler;
@@ -904,14 +906,11 @@ void CrashLogger::init() {
                 add_special(sig, &sca);
             }
         }
-        auto real_sigaction = orig_sigaction ? orig_sigaction : sigaction;
-        struct sigaction sa{};
-        sa.sa_sigaction = crash_signal_handler;
-        sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-        sigemptyset(&sa.sa_mask);
-        real_sigaction(SIGBUS, &sa, &sOldSigBus);
-        real_sigaction(SIGSEGV, &sa, &sOldSigSegv);
-        ALOGD("CrashLogger SIGBUS+SIGSEGV diagnostic -> Documents/bcore_crash_latest.txt");
+        ensure_crash_logger_installed();
+#if defined(__aarch64__) || defined(__arm__)
+        rescan_loaded_libs();
+#endif
+        ALOGD("CrashLogger full diagnostic -> NativeCrash logcat + Documents/bcore_crash_latest.txt");
     });
 }
 
