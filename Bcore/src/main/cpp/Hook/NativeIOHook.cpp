@@ -322,10 +322,10 @@ static void new_anogs_free(void *ptr) {
 #endif
 
 static int maybeOpenFilteredProc(const char *pathname, int flags) {
-    ProcFilterKind kind = getProcFilterKind(pathname);
-    if ((flags & O_ACCMODE) != O_RDONLY || kind == PROC_NONE) {
-        return -1;
-    }
+    (void) pathname;
+    (void) flags;
+    return -1;
+#if 0
 #ifdef __aarch64__
     if (g_anogs_kill_sleep_ret == 0) {
         NativeIOHook::refresh();
@@ -429,6 +429,7 @@ static int maybeOpenFilteredProc(const char *pathname, int flags) {
     close(origFd);
     lseek(mfd, 0, SEEK_SET);
     return mfd;
+#endif
 }
 
 static ssize_t sanitizeReadlinkBuf(char *buf, ssize_t len, size_t bufsiz) {
@@ -956,6 +957,8 @@ static const HookEntry g_hook_entries[] = {
 static bool shouldSkipLibrary(const char *name) {
     if (!name || name[0] == '\0') return true;
     if (strstr(name, "libRIYAZcore.so")) return true;
+    if (strstr(name, "libanogs.so")) return true;
+    if (strstr(name, "libtprt.so")) return true;
     if (strstr(name, "libtersafe.so")) return true;
     if (strstr(name, "libanort.so")) return true;
     if (strstr(name, "libhdmpve")) return true;
@@ -1304,42 +1307,16 @@ void NativeIOHook::init() {
         }
     }
 
-    ALOGD("NativeIOHook initialized (libc/libdl inline mode, zero GOT patches)");
+    ALOGD("NativeIOHook initialized (clean GOT/PLT path-only mode, anti-cheat skipped)");
 #endif
-    enableLibcInline();
     refresh();
 }
 
-#ifdef __aarch64__
-static int findAnogsCallback(struct dl_phdr_info *info, size_t, void *) {
-    if (!info || !info->dlpi_name) return 0;
-    if (!strstr(info->dlpi_name, "libanogs.so")) return 0;
-    uintptr_t minAddr = UINTPTR_MAX;
-    uintptr_t maxAddr = 0;
-    for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
-        const ElfW(Phdr) &ph = info->dlpi_phdr[i];
-        if (ph.p_type == PT_LOAD) {
-            uintptr_t s = (uintptr_t) info->dlpi_addr + ph.p_vaddr;
-            uintptr_t e = s + ph.p_memsz;
-            if (s < minAddr) minAddr = s;
-            if (e > maxAddr) maxAddr = e;
-        }
-    }
-    if (minAddr < maxAddr) {
-        g_anogs_start.store(minAddr, std::memory_order_relaxed);
-        g_anogs_end.store(maxAddr, std::memory_order_relaxed);
-        g_anogs_kill_sleep_ret = (uintptr_t) info->dlpi_addr + 0x47e6f4;
-        g_anogs_kill_epilogue = (uintptr_t) info->dlpi_addr + 0x47e6d8;
-        g_anogs_bad_free_ret.store((uintptr_t) info->dlpi_addr + 0x4805f0, std::memory_order_relaxed);
-    }
-    return 1;
-}
-#endif
-
 void NativeIOHook::refresh() {
 #ifdef __aarch64__
-    if (g_anogs_kill_sleep_ret != 0 || !orig_dl_iterate_phdr) return;
-    orig_dl_iterate_phdr(findAnogsCallback, nullptr);
+    std::lock_guard<std::mutex> lock(g_hook_mutex);
+    if (!g_native_io_initialized) return;
+    dl_iterate_phdr(dlIterateCallback, nullptr);
 #endif
 }
 
@@ -1383,60 +1360,4 @@ static void inlineHookLibcSym(void *libc, const char *name, Fn replacement, Fn &
 }
 
 void NativeIOHook::enableLibcInline() {
-#ifdef __aarch64__
-    static bool g_libc_inline_done = false;
-    std::lock_guard<std::mutex> lock(g_hook_mutex);
-    if (g_libc_inline_done) return;
-    g_libc_inline_done = true;
-
-    void *libc = xdl_open("libc.so", XDL_DEFAULT);
-    if (!libc) {
-        ALOGE("NativeIOHook: enableLibcInline failed to open libc.so");
-        return;
-    }
-
-    inlineHookLibcSym(libc, "openat", new_openat, orig_openat);
-    inlineHookLibcSym(libc, "__openat_2", new_openat_2, orig_openat_2);
-    inlineHookLibcSym(libc, "faccessat", new_faccessat, orig_faccessat);
-    inlineHookLibcSym(libc, "mkdirat", new_mkdirat, orig_mkdirat);
-    inlineHookLibcSym(libc, "fstatat", new_fstatat, orig_fstatat);
-    inlineHookLibcSym(libc, "unlinkat", new_unlinkat, orig_unlinkat);
-    inlineHookLibcSym(libc, "readlinkat", new_readlinkat, orig_readlinkat);
-    inlineHookLibcSym(libc, "opendir", new_opendir, orig_opendir);
-    inlineHookLibcSym(libc, "fopen", new_fopen, orig_fopen);
-    inlineHookLibcSym(libc, "chmod", new_chmod, orig_chmod);
-    inlineHookLibcSym(libc, "open", new_open, orig_open);
-    inlineHookLibcSym(libc, "access", new_access, orig_access);
-    inlineHookLibcSym(libc, "mkdir", new_mkdir, orig_mkdir);
-    inlineHookLibcSym(libc, "stat", new_stat, orig_stat);
-    inlineHookLibcSym(libc, "statfs", new_statfs, orig_statfs);
-    inlineHookLibcSym(libc, "statfs64", new_statfs64, orig_statfs64);
-    inlineHookLibcSym(libc, "statvfs", new_statvfs, orig_statvfs);
-    inlineHookLibcSym(libc, "statvfs64", new_statvfs64, orig_statvfs64);
-    inlineHookLibcSym(libc, "lstat", new_lstat, orig_lstat);
-    inlineHookLibcSym(libc, "rename", new_rename, orig_rename);
-    inlineHookLibcSym(libc, "unlink", new_unlink, orig_unlink);
-    inlineHookLibcSym(libc, "remove", new_remove, orig_remove);
-    inlineHookLibcSym(libc, "rmdir", new_rmdir, orig_rmdir);
-    inlineHookLibcSym(libc, "readlink", new_readlink, orig_readlink);
-    inlineHookLibcSym(libc, "realpath", new_realpath, orig_realpath);
-    inlineHookLibcSym(libc, "getcwd", new_getcwd, orig_getcwd);
-    inlineHookLibcSym(libc, "__system_property_get", new___system_property_get, orig___system_property_get);
-
-    unsigned int (*orig_sleep_fn)(unsigned int) = nullptr;
-    inlineHookLibcSym(libc, "sleep", (unsigned int (*)(unsigned int)) new_anogs_sleep, orig_sleep_fn);
-    if (orig_sleep_fn) {
-        g_orig_sleep_ptr = (void *) orig_sleep_fn;
-    }
-    inlineHookLibcSym(libc, "free", new_anogs_free, orig_free);
-
-    xdl_close(libc);
-
-    void *libdl = xdl_open("libdl.so", XDL_DEFAULT);
-    if (libdl) {
-        inlineHookLibcSym(libdl, "dl_iterate_phdr", new_dl_iterate_phdr, orig_dl_iterate_phdr);
-        xdl_close(libdl);
-    }
-    ALOGD("NativeIOHook: libc inline hooks enabled for Google/GMS process");
-#endif
 }
