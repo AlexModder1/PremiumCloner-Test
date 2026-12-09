@@ -42,6 +42,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.core.env.BEnvironment;
@@ -611,6 +612,17 @@ public class MainActivity extends Activity {
                 showMessage("Force Stop Failed", safeMessage(t));
             }
         }));
+        sheet.addView(actionSheetRow("🔄", "Reset Guest Account", "Wipe guest login, device_id.xml, android_id & tracking cache", ACCENT_CYAN, v -> {
+            dialog.dismiss();
+            showDarkConfirm(
+                    "Reset Guest Account?",
+                    "Force-stop " + pkg + ", wipe shared_prefs/databases/login-identifier, rotate device_id.xml & android_id, and block tracking cache?",
+                    "Reset Guest",
+                    "Cancel",
+                    () -> resetGuestAccount(pkg),
+                    null
+            );
+        }));
         sheet.addView(actionSheetRow("🧹", "Clear Virtual Data", "Reset app login/cache in BlackBox", ACCENT_AMBER, v -> {
             dialog.dismiss();
             showDarkConfirm(
@@ -660,6 +672,99 @@ public class MainActivity extends Activity {
         }));
 
         dialog.show();
+    }
+
+    private void resetGuestAccount(final String pkg) {
+        new Thread(() -> {
+            try {
+                try {
+                    BlackBoxCore.get().stopPackage(pkg, BUserHandle.USER_OWNER);
+                } catch (Throwable ignored) {
+                }
+
+                File dataDir = BEnvironment.getDataDir(pkg, BUserHandle.USER_OWNER);
+                if (dataDir != null) {
+                    if (!dataDir.exists()) dataDir.mkdirs();
+
+                    // 1. Clean & recreate shared_prefs with fresh device_id.xml
+                    File sharedPrefs = new File(dataDir, "shared_prefs");
+                    deleteRecursive(sharedPrefs);
+                    sharedPrefs.mkdirs();
+
+                    String freshUuid = UUID.randomUUID().toString();
+                    String xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+                            + "<map>\n"
+                            + "    <string name=\"random\"></string>\n"
+                            + "    <string name=\"install\"></string>\n"
+                            + "    <string name=\"uuid\">" + freshUuid + "</string>\n"
+                            + "</map>\n";
+                    File guestXml = new File(sharedPrefs, "device_id.xml");
+                    try (FileOutputStream fos = new FileOutputStream(guestXml, false)) {
+                        fos.write(xml.getBytes("UTF-8"));
+                    }
+
+                    // 2. Clear databases
+                    deleteRecursive(new File(dataDir, "databases"));
+
+                    // 3. Rotate virtual android_id
+                    String newAndroidId = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+                    File aidFile = new File(dataDir, ".virtual_android_id");
+                    try (FileOutputStream fos = new FileOutputStream(aidFile, false)) {
+                        fos.write(newAndroidId.getBytes("UTF-8"));
+                    }
+                }
+
+                // 4. Clean virtual SdCard/Android/data/<pkg>/files & block tracking folders
+                File extDataDir = BEnvironment.getExternalDataDir(pkg);
+                if (extDataDir != null) {
+                    File extFiles = new File(extDataDir, "files");
+                    if (!extFiles.exists()) extFiles.mkdirs();
+
+                    deleteRecursive(new File(extFiles, "login-identifier.txt"));
+                    replaceWithBlockingFile(new File(extFiles, "UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Intermediate"));
+                    replaceWithBlockingFile(new File(extFiles, "TGPA"));
+                    replaceWithBlockingFile(new File(extFiles, "ProgramBinaryCache"));
+                }
+
+                // Also clean real /sdcard/Android/data/<pkg>/files/login-identifier.txt if accessible
+                File realLoginId = new File(Environment.getExternalStorageDirectory(),
+                        "Android/data/" + pkg + "/files/login-identifier.txt");
+                if (realLoginId.exists()) {
+                    realLoginId.delete();
+                }
+
+                runOnUiThread(() -> showMessage("Guest Reset Complete",
+                        "Guest account data wiped & new Device ID + Android ID generated for " + pkg + ".\n\nLaunch the game for a fresh guest login."));
+            } catch (Throwable t) {
+                runOnUiThread(() -> showMessage("Guest Reset Failed", safeMessage(t)));
+            }
+        }).start();
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) {
+                    deleteRecursive(c);
+                }
+            }
+        }
+        f.delete();
+    }
+
+    private static void replaceWithBlockingFile(File target) {
+        if (target == null) return;
+        deleteRecursive(target);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        try {
+            target.createNewFile();
+        } catch (IOException ignored) {
+        }
     }
 
     private LinearLayout actionSheetRow(String icon, String title, String subtitle, int accentColor, View.OnClickListener onClick) {

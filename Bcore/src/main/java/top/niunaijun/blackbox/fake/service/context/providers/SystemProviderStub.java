@@ -4,10 +4,17 @@ import android.os.Bundle;
 import android.os.IInterface;
 import android.text.TextUtils;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.lang.reflect.Method;
+import java.util.UUID;
 
 import black.android.content.BRAttributionSource;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
 import top.niunaijun.blackbox.utils.Md5Utils;
 import top.niunaijun.blackbox.utils.compat.ContextCompat;
@@ -46,28 +53,39 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
 		return false;
 	}
 
+	private static String getOrCreateVirtualAndroidId() {
+		try {
+			String pkg = BActivityThread.getAppPackageName();
+			int userId = BActivityThread.getUserId();
+			if (!TextUtils.isEmpty(pkg)) {
+				File dataDir = BEnvironment.getDataDir(pkg, userId);
+				if (dataDir != null) {
+					if (!dataDir.exists()) dataDir.mkdirs();
+					File idFile = new File(dataDir, ".virtual_android_id");
+					if (idFile.exists()) {
+						try (BufferedReader br = new BufferedReader(new FileReader(idFile))) {
+							String saved = br.readLine();
+							if (!TextUtils.isEmpty(saved)) {
+								return saved.trim();
+							}
+						}
+					}
+					String fresh = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+					try (FileWriter fw = new FileWriter(idFile, false)) {
+						fw.write(fresh);
+					}
+					return fresh;
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return Md5Utils.md5(BlackBoxCore.getHostPkg() + ":android_id").substring(0, 16);
+	}
+
 	@Override
 	public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
 		if ("asBinder".equals(method.getName())) {
-			Object result = method.invoke(mBase, args);
-		if ("call".equals(method.getName()) && result instanceof Bundle && args != null) {
-			boolean isAndroidId = false;
-			for (Object arg : args) {
-				if ("android_id".equals(arg)) {
-					isAndroidId = true;
-					break;
-				}
-			}
-			if (isAndroidId) {
-				Bundle b = (Bundle) result;
-				String val = b.getString("value");
-				if (TextUtils.isEmpty(val) || "0".equals(val)) {
-					String fallback = Md5Utils.md5(BlackBoxCore.getHostPkg() + ":android_id").substring(0, 16);
-					b.putString("value", fallback);
-				}
-			}
-		}
-		return result;
+			return method.invoke(mBase, args);
 		}
 		if (args != null && args.length > 0) {
 			if (args[0] instanceof String) {
@@ -94,11 +112,7 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
 			}
 			if (isAndroidId) {
 				Bundle b = (Bundle) result;
-				String val = b.getString("value");
-				if (TextUtils.isEmpty(val) || "0".equals(val)) {
-					String fallback = Md5Utils.md5(BlackBoxCore.getHostPkg() + ":android_id").substring(0, 16);
-					b.putString("value", fallback);
-				}
+				b.putString("value", getOrCreateVirtualAndroidId());
 			}
 		}
 		return result;
