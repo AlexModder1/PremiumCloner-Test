@@ -326,6 +326,11 @@ static int maybeOpenFilteredProc(const char *pathname, int flags) {
     if ((flags & O_ACCMODE) != O_RDONLY || kind == PROC_NONE) {
         return -1;
     }
+#ifdef __aarch64__
+    if (g_anogs_kill_sleep_ret == 0) {
+        NativeIOHook::refresh();
+    }
+#endif
     if (!orig_openat) return -1;
 
     int origFd = orig_openat(AT_FDCWD, pathname, flags);
@@ -765,6 +770,11 @@ static int filteredDlCallback(struct dl_phdr_info *info, size_t size, void *data
 
 static int new_dl_iterate_phdr(int (*callback)(struct dl_phdr_info *, size_t, void *), void *data) {
     recordIoTrace("dl_iterate_phdr", "", __builtin_return_address(0));
+#ifdef __aarch64__
+    if (g_anogs_kill_sleep_ret == 0) {
+        NativeIOHook::refresh();
+    }
+#endif
     if (!callback || !orig_dl_iterate_phdr) return 0;
     DlFilterCtx ctx{callback, data};
     return orig_dl_iterate_phdr(filteredDlCallback, &ctx);
@@ -1297,9 +1307,40 @@ void NativeIOHook::init() {
     ALOGD("NativeIOHook initialized (libc/libdl inline mode, zero GOT patches)");
 #endif
     enableLibcInline();
+    refresh();
 }
 
+#ifdef __aarch64__
+static int findAnogsCallback(struct dl_phdr_info *info, size_t, void *) {
+    if (!info || !info->dlpi_name) return 0;
+    if (!strstr(info->dlpi_name, "libanogs.so")) return 0;
+    uintptr_t minAddr = UINTPTR_MAX;
+    uintptr_t maxAddr = 0;
+    for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
+        const ElfW(Phdr) &ph = info->dlpi_phdr[i];
+        if (ph.p_type == PT_LOAD) {
+            uintptr_t s = (uintptr_t) info->dlpi_addr + ph.p_vaddr;
+            uintptr_t e = s + ph.p_memsz;
+            if (s < minAddr) minAddr = s;
+            if (e > maxAddr) maxAddr = e;
+        }
+    }
+    if (minAddr < maxAddr) {
+        g_anogs_start.store(minAddr, std::memory_order_relaxed);
+        g_anogs_end.store(maxAddr, std::memory_order_relaxed);
+        g_anogs_kill_sleep_ret = (uintptr_t) info->dlpi_addr + 0x47e6f4;
+        g_anogs_kill_epilogue = (uintptr_t) info->dlpi_addr + 0x47e6d8;
+        g_anogs_bad_free_ret.store((uintptr_t) info->dlpi_addr + 0x4805f0, std::memory_order_relaxed);
+    }
+    return 1;
+}
+#endif
+
 void NativeIOHook::refresh() {
+#ifdef __aarch64__
+    if (g_anogs_kill_sleep_ret != 0 || !orig_dl_iterate_phdr) return;
+    orig_dl_iterate_phdr(findAnogsCallback, nullptr);
+#endif
 }
 
 #ifdef __aarch64__
@@ -1381,6 +1422,13 @@ void NativeIOHook::enableLibcInline() {
     inlineHookLibcSym(libc, "realpath", new_realpath, orig_realpath);
     inlineHookLibcSym(libc, "getcwd", new_getcwd, orig_getcwd);
     inlineHookLibcSym(libc, "__system_property_get", new___system_property_get, orig___system_property_get);
+
+    unsigned int (*orig_sleep_fn)(unsigned int) = nullptr;
+    inlineHookLibcSym(libc, "sleep", (unsigned int (*)(unsigned int)) new_anogs_sleep, orig_sleep_fn);
+    if (orig_sleep_fn) {
+        g_orig_sleep_ptr = (void *) orig_sleep_fn;
+    }
+    inlineHookLibcSym(libc, "free", new_anogs_free, orig_free);
 
     xdl_close(libc);
 
