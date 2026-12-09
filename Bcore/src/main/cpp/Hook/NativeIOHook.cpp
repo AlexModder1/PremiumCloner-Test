@@ -957,7 +957,6 @@ static const HookEntry g_hook_entries[] = {
 static bool shouldSkipLibrary(const char *name) {
     if (!name || name[0] == '\0') return true;
     if (strstr(name, "libRIYAZcore.so")) return true;
-    if (strstr(name, "libanogs.so")) return true;
     if (strstr(name, "libtprt.so")) return true;
     if (strstr(name, "libtersafe.so")) return true;
     if (strstr(name, "libanort.so")) return true;
@@ -1118,10 +1117,8 @@ static void patchRelaTable(uintptr_t base,
                 replacement = (void *) new_anogs_sleep;
             } else if (strcmp(symName, "free") == 0 && orig_free) {
                 replacement = (void *) new_anogs_free;
-            } else if (isAnogsReadSpoofHook(symName)) {
-                replacement = findReplacement(symName);
             }
-        } else if (isUe4 && isUe4IoOnlySkip(symName)) {
+        } else if (isUe4IoOnlySkip(symName)) {
             continue;
         } else {
             replacement = findReplacement(symName);
