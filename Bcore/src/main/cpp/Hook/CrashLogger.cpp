@@ -888,7 +888,27 @@ static void *hook_android_dlopen_ext(const char *filename, int flags, const void
 #endif
 
 void CrashLogger::init() {
-    // Disabled after capturing 0x1cd8 crash dump to avoid signal/GOT detection.
+    std::call_once(sInitOnce, []() {
+        orig_sigaction = (int (*)(int, const struct sigaction *, struct sigaction *)) dlsym(RTLD_DEFAULT, "sigaction");
+        sGetAbortMessage = (GetAbortMessageFn_t) dlsym(RTLD_DEFAULT, "android_get_abort_message");
+        build_device_info();
+
+        auto add_special = (AddSpecialSignalHandlerFn_t) dlsym(RTLD_DEFAULT, "AddSpecialSignalHandlerFn");
+        if (add_special) {
+            SigchainAction sca{};
+            sca.sc_sigaction = special_signal_handler;
+            sigemptyset(&sca.sc_mask);
+            sca.sc_flags = kSigchainAllowNoReturn;
+            add_special(SIGBUS, &sca);
+        }
+        auto real_sigaction = orig_sigaction ? orig_sigaction : sigaction;
+        struct sigaction sa{};
+        sa.sa_sigaction = crash_signal_handler;
+        sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+        sigemptyset(&sa.sa_mask);
+        real_sigaction(SIGBUS, &sa, &sOldSigBus);
+        ALOGD("CrashLogger SIGBUS-only diagnostic -> Documents/bcore_crash_latest.txt");
+    });
 }
 
 void CrashLogger::refresh() {
